@@ -42,21 +42,19 @@ export function unescapeHtml(str: string | null | undefined): string {
 export function plaintextToHtml(text: string | null | undefined): string {
   if (!text) return '';
   
-  // 1. Escape entire text first to prevent HTML/XSS injection
-  let escaped = escapeHtml(text);
+  // 1. Escape angle brackets only; cms-worker's sanitizeDesc handles entity escaping
+  let escaped = text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
   
   const links: string[] = [];
   // 2. Convert Markdown links [Text](URL) to placeholder tokens
   let html = escaped.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_match: string, label: string, url: string) => {
-    const rawUrl = url.replace(/&amp;/g, '&');
-    links.push(`<a href="${rawUrl}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+    links.push(`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`);
     return `___LINK_PLACEHOLDER_${links.length - 1}___`;
   });
   
   // 3. Convert remaining raw URLs to placeholder tokens
-  html = html.replace(/(https?:\/\/[^\s&<]+(?:&amp;[^\s&<]+)*)/g, (match: string) => {
-    const rawUrl = match.replace(/&amp;/g, '&');
-    links.push(`<a href="${rawUrl}" target="_blank" rel="noopener noreferrer">${rawUrl}</a>`);
+  html = html.replace(/(https?:\/\/(?:(?!&lt;|&gt;)[^\s<])+)/g, (match: string) => {
+    links.push(`<a href="${match}" target="_blank" rel="noopener noreferrer">${match}</a>`);
     return `___LINK_PLACEHOLDER_${links.length - 1}___`;
   });
 

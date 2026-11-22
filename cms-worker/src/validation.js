@@ -10,7 +10,7 @@ export const ALLOWED_CATEGORIES = new Set(['', 'figures']);
 
 function escapeHtmlEntities(str) {
   return String(str)
-    .replace(/&/g, '&amp;')
+    .replace(/&(?!(?:amp|lt|gt|quot|#39|#039|#96);)/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
