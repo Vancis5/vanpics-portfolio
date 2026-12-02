@@ -58,9 +58,18 @@ export async function loadArchives() {
     globalArchivesList.sort((a, b) => new Date((b as any).created_at || 0).getTime() - new Date((a as any).created_at || 0).getTime());
 
     renderArchives();
-  } catch (err) {
+  } catch {
     if (itemsContainer) {
-      itemsContainer.innerHTML = `<p style="grid-column: 1 / -1; text-align: center; padding: 4rem 2rem; color: var(--text-muted); font-family: 'DM Mono', monospace; font-size: 0.72rem; text-transform: lowercase;">failed to connect to local database.</p>`;
+      itemsContainer.innerHTML = `
+        <div class="empty-archives-msg">
+          <p>failed to connect to archive server</p>
+          <button type="button" class="btn btn-retry-archives" id="btn-retry-archives">retry connection</button>
+        </div>
+      `;
+      document.getElementById('btn-retry-archives')?.addEventListener('click', () => {
+        itemsContainer.innerHTML = `<p class="empty-archives-msg">loading active archives...</p>`;
+        loadArchives();
+      }, { once: true });
     }
   }
 }

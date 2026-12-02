@@ -4,7 +4,7 @@ import {
   plaintextToHtml
 } from './utils.js';
 import { uploadArchiveItem } from './api.js';
-import { resizeImage } from './pipeline.js';
+import { resizeImage, runPhotoPipeline, isImageFile, isVideoFile } from './pipeline.js';
 import { getDocEl, showToast, updateBodyScrollState } from './ui.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
 
@@ -13,14 +13,14 @@ let currentMode: 'photo' | 'video' = 'photo';
 let selectedFile: File | null = null;
 let selectedVideoFile: File | null = null;
 let selectedPosterFile: File | null = null;
-let activeVideoObjectUrl: string | null = null;
 
-function clearActiveVideoObjectUrl() {
-  if (activeVideoObjectUrl) {
-    URL.revokeObjectURL(activeVideoObjectUrl);
-    activeVideoObjectUrl = null;
-  }
-}
+let activePhotoObjectUrl: string | null = null;
+let activeVideoObjectUrl: string | null = null;
+let activePosterObjectUrl: string | null = null;
+
+let photoRunId = 0;
+let videoRunId = 0;
+let posterRunId = 0;
 
 let computedAspectRatio = 1.0;
 
@@ -31,15 +31,44 @@ let processedLbBlob: Blob | null = null;
 let processedVideoBlob: Blob | null = null;
 let processedPosterBlob: Blob | null = null;
 
-function setStepState(step: string, state: 'active' | 'success' | 'failed' | string) {
+function revokeUrl(ref: string | null): null {
+  if (ref) URL.revokeObjectURL(ref);
+  return null;
+}
+
+function setStepState(step: string, state: 'active' | 'success' | 'failed') {
   const el = document.getElementById(`step-${step}`);
   if (el) {
     el.className = `pipeline-step ${state}`;
   }
 }
 
+function renderIdlePipeline(pipelineStatus: HTMLElement | null) {
+  if (pipelineStatus) {
+    pipelineStatus.innerHTML = '<div class="pipeline-idle-msg">awaiting file upload...</div>';
+  }
+}
+
+function checkFormState() {
+  const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
+  if (!submitBtn) return;
+
+  if (currentMode === 'photo') {
+    submitBtn.disabled = !(selectedFile && processedPhotoBlob && processedThumbBlob);
+  } else {
+    submitBtn.disabled = !(selectedVideoFile && selectedPosterFile && processedVideoBlob && processedPosterBlob);
+  }
+}
+
 export function resetFileSelection() {
-  clearActiveVideoObjectUrl();
+  photoRunId++;
+  videoRunId++;
+  posterRunId++;
+
+  activePhotoObjectUrl = revokeUrl(activePhotoObjectUrl);
+  activeVideoObjectUrl = revokeUrl(activeVideoObjectUrl);
+  activePosterObjectUrl = revokeUrl(activePosterObjectUrl);
+
   selectedFile = null;
   selectedVideoFile = null;
   selectedPosterFile = null;
@@ -59,42 +88,31 @@ export function resetFileSelection() {
   const previewContainerVideo = document.getElementById('preview-container-video');
   const previewContainerPoster = document.getElementById('preview-container-poster');
 
-  const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
   const pipelineStatus = document.getElementById('pipeline-status');
 
   const fileInputPhoto = document.getElementById('file-input-photo') as HTMLInputElement | null;
   const fileInputVideo = document.getElementById('file-input-video') as HTMLInputElement | null;
   const fileInputPoster = document.getElementById('file-input-poster') as HTMLInputElement | null;
 
-  if (imgPreviewPhoto) imgPreviewPhoto.src = '';
-  if (videoPreview) videoPreview.src = '';
-  if (imgPreviewPoster) imgPreviewPoster.src = '';
+  if (imgPreviewPhoto) imgPreviewPhoto.removeAttribute('src');
+  if (videoPreview) {
+    videoPreview.pause();
+    videoPreview.removeAttribute('src');
+    videoPreview.load();
+  }
+  if (imgPreviewPoster) imgPreviewPoster.removeAttribute('src');
 
   if (previewContainerPhoto) previewContainerPhoto.style.display = 'none';
   if (previewContainerVideo) previewContainerVideo.style.display = 'none';
   if (previewContainerPoster) previewContainerPoster.style.display = 'none';
 
-  if (submitBtn) submitBtn.disabled = true;
-  if (pipelineStatus) {
-    pipelineStatus.innerHTML = '<div style="color: var(--text-muted); font-family: \'DM Mono\', monospace; font-size: 0.62rem; text-align: center; padding-top: 1.5rem;">awaiting file upload...</div>';
-  }
+  renderIdlePipeline(pipelineStatus);
 
   if (fileInputPhoto) fileInputPhoto.value = '';
   if (fileInputVideo) fileInputVideo.value = '';
   if (fileInputPoster) fileInputPoster.value = '';
-}
 
-function checkFormState() {
-  const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
-  if (!submitBtn) return;
-
-  if (currentMode === 'photo') {
-    const ok = !!(selectedFile && processedPhotoBlob && processedThumbBlob);
-    submitBtn.disabled = !ok;
-  } else {
-    const ok = !!(selectedVideoFile && selectedPosterFile && processedVideoBlob && processedPosterBlob);
-    submitBtn.disabled = !ok;
-  }
+  checkFormState();
 }
 
 function resetSpecificFile(
@@ -106,16 +124,25 @@ function resetSpecificFile(
   if (input) input.value = '';
   if (previewContainer) previewContainer.style.display = 'none';
   if (type === 'video') {
-    clearActiveVideoObjectUrl();
-    if (previewEl) (previewEl as any).src = '';
+    videoRunId++;
+    activeVideoObjectUrl = revokeUrl(activeVideoObjectUrl);
+    if (previewEl instanceof HTMLVideoElement) {
+      previewEl.pause();
+      previewEl.removeAttribute('src');
+      previewEl.load();
+    }
     selectedVideoFile = null;
     processedVideoBlob = null;
   } else if (type === 'poster') {
-    if (previewEl) (previewEl as any).src = '';
+    posterRunId++;
+    activePosterObjectUrl = revokeUrl(activePosterObjectUrl);
+    if (previewEl) previewEl.removeAttribute('src');
     selectedPosterFile = null;
     processedPosterBlob = null;
   } else {
-    if (previewEl) (previewEl as any).src = '';
+    photoRunId++;
+    activePhotoObjectUrl = revokeUrl(activePhotoObjectUrl);
+    if (previewEl) previewEl.removeAttribute('src');
     selectedFile = null;
     processedPhotoBlob = null;
     processedThumbBlob = null;
@@ -123,33 +150,50 @@ function resetSpecificFile(
     processedLbBlob = null;
   }
   checkFormState();
-  const pipelineStatus = document.getElementById('pipeline-status');
-  if (pipelineStatus) {
-    pipelineStatus.innerHTML = '<div style="color: var(--text-muted); font-family: \'DM Mono\', monospace; font-size: 0.62rem; text-align: center; padding-top: 1.5rem;">awaiting file upload...</div>';
+  if (!selectedFile && !selectedVideoFile && !selectedPosterFile) {
+    renderIdlePipeline(document.getElementById('pipeline-status'));
   }
 }
 
-async function processVideoPipeline(videoFile: File, objectUrl?: string) {
+async function processVideoPipeline(videoFile: File, objectUrl: string) {
+  const runId = ++videoRunId;
   const pipelineStatus = document.getElementById('pipeline-status');
   if (!pipelineStatus) return;
+
+  const existingPosterStep = document.getElementById('step-poster-compress')?.outerHTML || '';
   pipelineStatus.innerHTML = `
-    <div class="pipeline-step" id="step-dimensions">checking dimensions & aspect ratio</div>
+    <div class="pipeline-step" id="step-dimensions">checking dimensions &amp; aspect ratio</div>
     <div class="pipeline-step" id="step-video-check">verifying video format</div>
+    ${existingPosterStep}
   `;
 
   setStepState('dimensions', 'active');
-  
+
   const videoEl = document.createElement('video');
-  const tempUrl = objectUrl || URL.createObjectURL(videoFile);
-  videoEl.src = tempUrl;
+  videoEl.preload = 'metadata';
   videoEl.muted = true;
   videoEl.playsInline = true;
-  
-  await new Promise(resolve => {
-    videoEl.addEventListener('loadedmetadata', resolve);
+
+  const loaded = await new Promise<boolean>((resolve) => {
+    const cleanup = () => {
+      videoEl.removeEventListener('loadedmetadata', onLoad);
+      videoEl.removeEventListener('error', onError);
+    };
+    const onLoad = () => { cleanup(); resolve(true); };
+    const onError = () => { cleanup(); resolve(false); };
+    videoEl.addEventListener('loadedmetadata', onLoad, { once: true });
+    videoEl.addEventListener('error', onError, { once: true });
+    videoEl.src = objectUrl;
   });
-  if (!objectUrl) {
-    URL.revokeObjectURL(tempUrl);
+
+  if (runId !== videoRunId) return;
+
+  if (!loaded || videoEl.videoWidth <= 0 || videoEl.videoHeight <= 0) {
+    processedVideoBlob = null;
+    setStepState('dimensions', 'failed');
+    checkFormState();
+    showToast('failed to decode video metadata', 'error');
+    return;
   }
 
   computedAspectRatio = parseFloat((videoEl.videoWidth / videoEl.videoHeight).toFixed(4));
@@ -170,9 +214,14 @@ async function processVideoPipeline(videoFile: File, objectUrl?: string) {
 }
 
 async function processPosterPipeline(imgSrc: string) {
+  const runId = ++posterRunId;
   const pipelineStatus = document.getElementById('pipeline-status');
   if (!pipelineStatus) return;
-  
+
+  if (pipelineStatus.querySelector('.pipeline-idle-msg')) {
+    pipelineStatus.innerHTML = '';
+  }
+
   if (!document.getElementById('step-poster-compress')) {
     const posterStep = document.createElement('div');
     posterStep.className = 'pipeline-step';
@@ -190,17 +239,29 @@ async function processPosterPipeline(imgSrc: string) {
       img.src = imgSrc;
     });
   } catch {
-    setStepState('poster-compress', 'failed');
-    showToast('failed to decode poster image', 'error');
+    if (runId === posterRunId) {
+      processedPosterBlob = null;
+      setStepState('poster-compress', 'failed');
+      checkFormState();
+      showToast('failed to decode poster image', 'error');
+    }
     return;
   }
-  
-  processedPosterBlob = await resizeImage(img, 1200, 0.75);
-  if (!processedPosterBlob) {
+
+  if (runId !== posterRunId) return;
+
+  const blob = await resizeImage(img, 1200, 0.75);
+  if (runId !== posterRunId) return;
+
+  if (!blob) {
+    processedPosterBlob = null;
     setStepState('poster-compress', 'failed');
+    checkFormState();
     showToast('poster compression failed', 'error');
     return;
   }
+
+  processedPosterBlob = blob;
   setStepState('poster-compress', 'success');
 
   checkFormState();
@@ -210,74 +271,26 @@ async function processPosterPipeline(imgSrc: string) {
 }
 
 async function processImagePipeline(imgSrc: string) {
+  const runId = ++photoRunId;
   const pipelineStatus = document.getElementById('pipeline-status');
-  if (!pipelineStatus) return;
-  pipelineStatus.innerHTML = `
-    <div class="pipeline-step" id="step-dimensions">checking dimensions & aspect ratio</div>
-    <div class="pipeline-step" id="step-compress">compressing standard photo (2500px, webp)</div>
-    <div class="pipeline-step" id="step-raw">compressing high-res raw photo (4000px, webp)</div>
-    <div class="pipeline-step" id="step-lb">compressing lightbox photo (1600px, webp)</div>
-    <div class="pipeline-step" id="step-thumbnail">compiling 600px thumbnail</div>
-  `;
-  
-  const img = new Image();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error('image decode failed'));
-      img.src = imgSrc;
-    });
-  } catch {
-    setStepState('dimensions', 'failed');
-    showToast('failed to decode image file', 'error');
-    return;
-  }
-  
-  setStepState('dimensions', 'active');
-  computedAspectRatio = parseFloat((img.width / img.height).toFixed(4));
-  const stepDimensions = document.getElementById('step-dimensions');
-  if (stepDimensions) {
-    stepDimensions.innerText = `aspect ratio: ${computedAspectRatio} (${img.width}x${img.height})`;
-  }
-  setStepState('dimensions', 'success');
+  const result = await runPhotoPipeline(imgSrc, '', pipelineStatus, () => runId !== photoRunId);
+  if (runId !== photoRunId) return;
 
-  setStepState('compress', 'active');
-  processedPhotoBlob = await resizeImage(img, 2500, 0.75);
-  if (!processedPhotoBlob) {
-    setStepState('compress', 'failed');
-    showToast('photo compression failed (memory limit)', 'error');
+  if (!result) {
+    processedPhotoBlob = null;
+    processedThumbBlob = null;
+    processedRawBlob = null;
+    processedLbBlob = null;
+    checkFormState();
     return;
   }
-  setStepState('compress', 'success');
 
-  setStepState('raw', 'active');
-  processedRawBlob = await resizeImage(img, 4000, 0.95);
-  if (!processedRawBlob) {
-    setStepState('raw', 'failed');
-    showToast('raw compression failed (memory limit)', 'error');
-    return;
-  }
-  setStepState('raw', 'success');
+  computedAspectRatio = result.aspectRatio;
+  processedPhotoBlob = result.photoBlob;
+  processedThumbBlob = result.thumbBlob;
+  processedRawBlob = result.rawBlob;
+  processedLbBlob = result.lbBlob;
 
-  // Lightbox tier is cut from the original (not from the 2500px q75 blob) to avoid double compression.
-  setStepState('lb', 'active');
-  processedLbBlob = await resizeImage(img, 1600, 0.8);
-  if (!processedLbBlob) {
-    setStepState('lb', 'failed');
-    showToast('lightbox compression failed (memory limit)', 'error');
-    return;
-  }
-  setStepState('lb', 'success');
-
-  setStepState('thumbnail', 'active');
-  processedThumbBlob = await resizeImage(img, 600, 0.75);
-  if (!processedThumbBlob) {
-    setStepState('thumbnail', 'failed');
-    showToast('thumbnail compression failed', 'error');
-    return;
-  }
-  setStepState('thumbnail', 'success');
-  
   checkFormState();
   showToast('photo processed successfully', 'success');
 }
@@ -289,8 +302,8 @@ function handleFileSelect(
   previewEl: HTMLElement | HTMLImageElement | HTMLVideoElement | null
 ) {
   if (type === 'video') {
-    if (!file.type.startsWith('video/')) {
-      showToast('file is not a video', 'error');
+    if (!isVideoFile(file)) {
+      showToast('file is not a supported video', 'error');
       return;
     }
     if (file.size > MAX_VIDEO_BYTES) {
@@ -298,13 +311,15 @@ function handleFileSelect(
       return;
     }
     selectedVideoFile = file;
-    clearActiveVideoObjectUrl();
+    processedVideoBlob = null;
+    checkFormState();
+    activeVideoObjectUrl = revokeUrl(activeVideoObjectUrl);
     activeVideoObjectUrl = URL.createObjectURL(file);
-    if (previewEl) (previewEl as any).src = activeVideoObjectUrl;
+    if (previewEl) (previewEl as HTMLVideoElement).src = activeVideoObjectUrl;
     if (previewContainer) previewContainer.style.display = 'block';
     processVideoPipeline(file, activeVideoObjectUrl);
   } else if (type === 'poster') {
-    if (!file.type.startsWith('image/')) {
+    if (!isImageFile(file)) {
       showToast('file is not an image', 'error');
       return;
     }
@@ -313,17 +328,15 @@ function handleFileSelect(
       return;
     }
     selectedPosterFile = file;
-    const reader = new FileReader();
-    reader.onload = (e: ProgressEvent<FileReader>) => {
-      if (e.target && e.target.result) {
-        if (previewEl) (previewEl as any).src = e.target.result as string;
-        if (previewContainer) previewContainer.style.display = 'block';
-        processPosterPipeline(e.target.result as string);
-      }
-    };
-    reader.readAsDataURL(file);
+    processedPosterBlob = null;
+    checkFormState();
+    activePosterObjectUrl = revokeUrl(activePosterObjectUrl);
+    activePosterObjectUrl = URL.createObjectURL(file);
+    if (previewEl) (previewEl as HTMLImageElement).src = activePosterObjectUrl;
+    if (previewContainer) previewContainer.style.display = 'block';
+    processPosterPipeline(activePosterObjectUrl);
   } else {
-    if (!file.type.startsWith('image/')) {
+    if (!isImageFile(file)) {
       showToast('file is not an image', 'error');
       return;
     }
@@ -332,15 +345,16 @@ function handleFileSelect(
       return;
     }
     selectedFile = file;
-    const reader = new FileReader();
-    reader.onload = (e: ProgressEvent<FileReader>) => {
-      if (e.target && e.target.result) {
-        if (previewEl) (previewEl as any).src = e.target.result as string;
-        if (previewContainer) previewContainer.style.display = 'block';
-        processImagePipeline(e.target.result as string);
-      }
-    };
-    reader.readAsDataURL(file);
+    processedPhotoBlob = null;
+    processedThumbBlob = null;
+    processedRawBlob = null;
+    processedLbBlob = null;
+    checkFormState();
+    activePhotoObjectUrl = revokeUrl(activePhotoObjectUrl);
+    activePhotoObjectUrl = URL.createObjectURL(file);
+    if (previewEl) (previewEl as HTMLImageElement).src = activePhotoObjectUrl;
+    if (previewContainer) previewContainer.style.display = 'block';
+    processImagePipeline(activePhotoObjectUrl);
   }
 }
 
@@ -353,8 +367,26 @@ function setupDropzone(
   removeBtn: HTMLElement | null
 ) {
   if (!zone) return;
-  if (input) zone.addEventListener('click', () => input.click());
-  
+  if (input) {
+    zone.addEventListener('click', () => input.click());
+    zone.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.target !== zone) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        input.click();
+      } else if (e.key === ' ') {
+        e.preventDefault();
+      }
+    });
+    zone.addEventListener('keyup', (e: KeyboardEvent) => {
+      if (e.target !== zone) return;
+      if (e.key === ' ') {
+        e.preventDefault();
+        input.click();
+      }
+    });
+  }
+
   zone.addEventListener('dragover', (e: DragEvent) => {
     e.preventDefault();
     zone.classList.add('dragover');
@@ -367,7 +399,7 @@ function setupDropzone(
   zone.addEventListener('drop', (e: DragEvent) => {
     e.preventDefault();
     zone.classList.remove('dragover');
-    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+    if (e.dataTransfer?.files?.[0]) {
       handleFileSelect(e.dataTransfer.files[0], type, previewContainer, previewEl);
     }
   });
@@ -375,7 +407,7 @@ function setupDropzone(
   if (input) {
     input.addEventListener('change', (e: Event) => {
       const target = e.target as HTMLInputElement;
-      if (target && target.files && target.files[0]) {
+      if (target?.files?.[0]) {
         handleFileSelect(target.files[0], type, previewContainer, previewEl);
       }
     });
@@ -399,41 +431,18 @@ export function switchMode(mode: 'photo' | 'video' | string) {
   const dropZoneVideoGrid = document.getElementById('drop-zone-video-grid');
   const photoOnlyElements = document.querySelectorAll('.photo-only');
   const videoOnlyElements = document.querySelectorAll('.video-only');
-  const titleInput = document.getElementById('title') as HTMLInputElement | null;
-  
-  if (mode === 'photo') {
-    tabPhotoBtn?.classList.add('active');
-    tabVideoBtn?.classList.remove('active');
-    
-    if (dropZonePhoto) dropZonePhoto.style.display = 'flex';
-    if (dropZoneVideoGrid) dropZoneVideoGrid.style.display = 'none';
-    
-    photoOnlyElements.forEach(el => (el as HTMLElement).style.display = '');
-    videoOnlyElements.forEach(el => (el as HTMLElement).style.display = 'none');
-    
-    if (titleInput) {
-      titleInput.placeholder = 'untitled';
-      if (titleInput.previousElementSibling) {
-        (titleInput.previousElementSibling as HTMLElement).innerText = 'title';
-      }
-    }
-  } else {
-    tabVideoBtn?.classList.add('active');
-    tabPhotoBtn?.classList.remove('active');
-    
-    if (dropZonePhoto) dropZonePhoto.style.display = 'none';
-    if (dropZoneVideoGrid) dropZoneVideoGrid.style.display = 'grid';
-    
-    photoOnlyElements.forEach(el => (el as HTMLElement).style.display = 'none');
-    videoOnlyElements.forEach(el => (el as HTMLElement).style.display = '');
-    
-    if (titleInput) {
-      titleInput.placeholder = 'untitled';
-      if (titleInput.previousElementSibling) {
-        (titleInput.previousElementSibling as HTMLElement).innerText = 'title';
-      }
-    }
-  }
+
+  const isPhoto = mode === 'photo';
+  tabPhotoBtn?.classList.toggle('active', isPhoto);
+  tabVideoBtn?.classList.toggle('active', !isPhoto);
+  tabPhotoBtn?.setAttribute('aria-selected', String(isPhoto));
+  tabVideoBtn?.setAttribute('aria-selected', String(!isPhoto));
+
+  if (dropZonePhoto) dropZonePhoto.style.display = isPhoto ? 'flex' : 'none';
+  if (dropZoneVideoGrid) dropZoneVideoGrid.style.display = isPhoto ? 'none' : 'grid';
+
+  photoOnlyElements.forEach((el) => { (el as HTMLElement).style.display = isPhoto ? '' : 'none'; });
+  videoOnlyElements.forEach((el) => { (el as HTMLElement).style.display = isPhoto ? 'none' : ''; });
 
   resetFileSelection();
 }
@@ -467,23 +476,13 @@ export function initUploader(options: { onUploadSuccess: () => void }) {
   const imgPreviewPoster = document.getElementById('image-preview-poster') as HTMLImageElement | null;
   const removeBtnPoster = document.getElementById('remove-btn-poster');
 
-  // Expose handles on window for Playwright test compatibility
-  (window as any).dropZone = dropZonePhoto;
-  (window as any).fileInput = fileInputPhoto;
-  (window as any).previewContainer = previewContainerPhoto;
-  (window as any).imgPreview = imgPreviewPhoto;
-  (window as any).removeBtn = removeBtnPhoto;
-
-  // Dropzones setup
   setupDropzone(dropZonePhoto, fileInputPhoto, 'photo', previewContainerPhoto, imgPreviewPhoto, removeBtnPhoto);
   setupDropzone(dropZoneVideo, fileInputVideo, 'video', previewContainerVideo, videoPreview, removeBtnVideo);
   setupDropzone(dropZonePoster, fileInputPoster, 'poster', previewContainerPoster, imgPreviewPoster, removeBtnPoster);
 
-  // Tab mode switches
   if (tabPhotoBtn) tabPhotoBtn.addEventListener('click', () => switchMode('photo'));
   if (tabVideoBtn) tabVideoBtn.addEventListener('click', () => switchMode('video'));
 
-  // Upload modal open/close
   if (openUploadModalBtn) {
     openUploadModalBtn.addEventListener('click', () => {
       uploadModal.classList.add('open');
@@ -500,11 +499,10 @@ export function initUploader(options: { onUploadSuccess: () => void }) {
     });
   }
 
-  // Submit creation action
   if (form && submitBtn && submitBtnText) {
     form.addEventListener('submit', async (e: Event) => {
       e.preventDefault();
-      
+
       const photoBlob = processedPhotoBlob;
       const thumbBlob = processedThumbBlob;
       const rawBlob = processedRawBlob;
@@ -517,16 +515,14 @@ export function initUploader(options: { onUploadSuccess: () => void }) {
           showToast('processing file...', 'error');
           return;
         }
-      } else {
-        if (!videoBlob || !posterBlob) {
-          showToast('processing files...', 'error');
-          return;
-        }
+      } else if (!videoBlob || !posterBlob) {
+        showToast('processing files...', 'error');
+        return;
       }
-      
+
       submitBtn.disabled = true;
       submitBtnText.innerText = 'cataloging...';
-      
+
       const token = getAdminToken();
       const formData = new FormData();
 
@@ -545,35 +541,27 @@ export function initUploader(options: { onUploadSuccess: () => void }) {
       formData.append('aspectRatio', String(computedAspectRatio));
 
       if (currentMode === 'photo') {
-        if (photoBlob) formData.append('photo', photoBlob);
-        if (thumbBlob) formData.append('thumb', thumbBlob);
-        if (rawBlob) {
-          formData.append('raw', rawBlob, 'raw.webp');
-        }
-        if (lbBlob) {
-          formData.append('lb', lbBlob, 'lb.webp');
-        }
+        formData.append('photo', photoBlob);
+        formData.append('thumb', thumbBlob);
+        if (rawBlob) formData.append('raw', rawBlob, 'raw.webp');
+        if (lbBlob) formData.append('lb', lbBlob, 'lb.webp');
         formData.append('category', catEl?.value || '');
-        formData.append('heroSlide', String(!!heroEl?.checked));
+        formData.append('heroSlide', String(Boolean(heroEl?.checked)));
       } else {
-        if (videoBlob) formData.append('video', videoBlob);
-        if (posterBlob) formData.append('poster', posterBlob);
+        formData.append('video', videoBlob!);
+        formData.append('poster', posterBlob!);
         formData.append('music', musicEl?.value || '');
       }
 
       try {
         const res = await uploadArchiveItem(currentMode, formData, token);
-        
+
         if (handleUnauthorized(res)) return;
 
         const data = await res.json();
         if (res.ok && data.success) {
           const titleVal = (titleEl?.value || '').trim();
-          if (!titleVal) {
-            showToast('saved as draft', 'success');
-          } else {
-            showToast('archived successfully', 'success');
-          }
+          showToast(titleVal ? 'archived successfully' : 'saved as draft', 'success');
           form.reset();
           resetFileSelection();
           uploadModal.classList.remove('open');
@@ -582,11 +570,11 @@ export function initUploader(options: { onUploadSuccess: () => void }) {
         } else {
           showToast(data.error || 'upload failed', 'error');
         }
-      } catch (err) {
+      } catch {
         showToast('server connection failed', 'error');
       } finally {
-        submitBtn.disabled = false;
         submitBtnText.innerText = 'upload';
+        checkFormState();
       }
     });
   }

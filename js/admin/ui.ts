@@ -6,13 +6,17 @@ export function getDocEl<T extends HTMLElement = HTMLElement>(id: string): T {
   return el as T;
 }
 
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
 export function showToast(text: string, type: 'success' | 'error' | string = 'success') {
   const toast = document.getElementById('toast');
   if (!toast) return;
+  if (toastTimer) clearTimeout(toastTimer);
   toast.innerText = text;
   toast.className = `toast show toast-${type}`;
-  setTimeout(() => {
+  toastTimer = setTimeout(() => {
     toast.classList.remove('show');
+    toastTimer = null;
   }, 4000);
 }
 

@@ -55,12 +55,6 @@ declare global {
     lenis?: CustomLenis;
     fsLenis?: CustomLenis;
     _scrollbarDragging?: boolean;
-    deletePhoto?: (id: string | number, title?: string) => Promise<void>;
-    dropZone?: HTMLElement;
-    fileInput?: HTMLInputElement;
-    previewContainer?: HTMLElement;
-    imgPreview?: HTMLImageElement;
-    removeBtn?: HTMLElement;
     isAutoRapidScrolling?: boolean;
   }
 }
