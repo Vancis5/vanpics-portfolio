@@ -74,12 +74,18 @@ function initLoginForm() {
   }
 
   function showToast(text: string, type = 'success') {
-    if (!toast) return;
+    const popToast = toast as (HTMLElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
+    if (!popToast) return;
     if (toastTimer) clearTimeout(toastTimer);
-    toast.innerText = text;
-    toast.className = `toast show toast-${type}`;
+    popToast.innerText = text;
+    popToast.className = `toast show toast-${type}`;
+    try {
+      popToast.hidePopover?.();
+      popToast.showPopover?.();
+    } catch {}
     toastTimer = setTimeout(() => {
-      toast.classList.remove('show');
+      popToast.classList.remove('show');
+      try { popToast.hidePopover?.(); } catch {}
       toastTimer = null;
     }, 4000);
   }

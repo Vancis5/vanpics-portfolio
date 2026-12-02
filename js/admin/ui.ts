@@ -9,81 +9,104 @@ export function getDocEl<T extends HTMLElement = HTMLElement>(id: string): T {
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function showToast(text: string, type: 'success' | 'error' | string = 'success') {
-  const toast = document.getElementById('toast');
+  const toast = document.getElementById('toast') as (HTMLElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
   if (!toast) return;
   if (toastTimer) clearTimeout(toastTimer);
   toast.innerText = text;
   toast.className = `toast show toast-${type}`;
+  try {
+    toast.hidePopover?.();
+    toast.showPopover?.();
+  } catch {}
   toastTimer = setTimeout(() => {
     toast.classList.remove('show');
+    try { toast.hidePopover?.(); } catch {}
     toastTimer = null;
   }, 4000);
 }
 
-function preventDefaultScroll(e: any) {
-  if (e.target && typeof e.target.closest === 'function') {
-    const textarea = e.target.closest('textarea');
-    if (textarea) {
-      const scrollTop = textarea.scrollTop;
-      const scrollHeight = textarea.scrollHeight;
-      const clientHeight = textarea.clientHeight;
-      const delta = e.deltaY || -e.detail || e.wheelDelta;
-      
-      if (delta < 0 && scrollTop <= 0) {
-        if (e.cancelable) e.preventDefault();
-      } else if (delta > 0 && scrollTop + clientHeight >= scrollHeight) {
-        if (e.cancelable) e.preventDefault();
-      }
-      return;
-    }
+let supportsDisplayTransition: boolean | undefined;
 
-    const modalBody = e.target.closest('.modal-body');
-    if (modalBody) {
-      const isScrollable = modalBody.scrollHeight > modalBody.clientHeight;
-      if (isScrollable) {
-        const scrollTop = modalBody.scrollTop;
-        const scrollHeight = modalBody.scrollHeight;
-        const clientHeight = modalBody.clientHeight;
-        const delta = e.deltaY || -e.detail || e.wheelDelta;
-        
-        if (delta < 0 && scrollTop <= 0) {
-          if (e.cancelable) e.preventDefault();
-        } else if (delta > 0 && scrollTop + clientHeight >= scrollHeight) {
-          if (e.cancelable) e.preventDefault();
-        }
-        return;
-      }
-    }
+function canTransitionDisplay(): boolean {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
+    return false;
   }
-  if (e.cancelable) e.preventDefault();
+  const probe = document.createElement('div');
+  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = 'none';
+  supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+  probe.remove();
+  return supportsDisplayTransition;
 }
 
-function preventDefaultKeys(e: any) {
-  const keys = ['Space', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'End', 'Home'];
-  if (keys.includes(e.code)) {
-    if (e.target && typeof e.target.closest === 'function') {
-      const modalBody = e.target.closest('.modal-body');
-      if (modalBody) return;
+function supportsTopLayerExit(): boolean {
+  return Boolean(window.CSS?.supports?.('overlay', 'auto')) && canTransitionDisplay();
+}
+
+export function openModal(dialog: HTMLDialogElement) {
+  dialog.removeAttribute('data-closing');
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+  // Keep any active toast above the newly promoted modal in the top layer
+  const toast = document.getElementById('toast') as (HTMLElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
+  if (toast && toast.classList.contains('show')) {
+    try {
+      toast.hidePopover?.();
+      toast.showPopover?.();
+    } catch {}
+  }
+}
+
+export async function closeModal(dialog: HTMLDialogElement) {
+  if (!dialog.open) return;
+  if (!supportsTopLayerExit()) {
+    dialog.setAttribute('data-closing', '');
+    const animations = dialog.getAnimations({ subtree: true });
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 400)),
+      ]);
     }
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+  }
+  if (dialog.open) {
+    dialog.close();
+  }
+}
+
+export function setupDialog(dialog: HTMLDialogElement, onCleanup?: () => void) {
+  dialog.addEventListener('close', () => {
+    dialog.returnValue = '';
+    dialog.removeAttribute('data-closing');
+    onCleanup?.();
+  });
+
+  dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
-  }
-}
+    void closeModal(dialog);
+  });
 
-export function updateBodyScrollState() {
-  const openModals = document.querySelectorAll('.modal-overlay.open');
-  if (openModals.length > 0) {
-    document.body.classList.add('modal-open');
-    document.documentElement.classList.add('modal-open');
-    
-    window.addEventListener('wheel', preventDefaultScroll, { passive: false });
-    window.addEventListener('touchmove', preventDefaultScroll, { passive: false });
-    window.addEventListener('keydown', preventDefaultKeys, { passive: false });
-  } else {
-    document.body.classList.remove('modal-open');
-    document.documentElement.classList.remove('modal-open');
-    
-    window.removeEventListener('wheel', preventDefaultScroll);
-    window.removeEventListener('touchmove', preventDefaultScroll);
-    window.removeEventListener('keydown', preventDefaultKeys);
+  // Fallback light-dismiss where <dialog closedby="any"> is unsupported
+  if (!('closedBy' in HTMLDialogElement.prototype) && dialog.getAttribute('closedby') === 'any') {
+    const isOutside = (e: PointerEvent) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    });
+    dialog.addEventListener('pointerup', (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) {
+        void closeModal(dialog);
+      }
+      pressedOutside = false;
+    });
   }
 }

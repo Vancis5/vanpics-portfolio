@@ -5,7 +5,7 @@ import {
 } from './utils.js';
 import { uploadArchiveItem } from './api.js';
 import { resizeImage, runPhotoPipeline, isImageFile, isVideoFile } from './pipeline.js';
-import { getDocEl, showToast, updateBodyScrollState } from './ui.js';
+import { getDocEl, showToast, openModal, closeModal, setupDialog } from './ui.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
 
 let currentMode: 'photo' | 'video' = 'photo';
@@ -438,31 +438,49 @@ export function switchMode(mode: 'photo' | 'video' | string) {
   tabPhotoBtn?.setAttribute('aria-selected', String(isPhoto));
   tabVideoBtn?.setAttribute('aria-selected', String(!isPhoto));
 
-  if (dropZonePhoto) dropZonePhoto.style.display = isPhoto ? 'flex' : 'none';
-  if (dropZoneVideoGrid) dropZoneVideoGrid.style.display = isPhoto ? 'none' : 'grid';
+  if (dropZonePhoto) dropZonePhoto.hidden = !isPhoto;
+  if (dropZoneVideoGrid) dropZoneVideoGrid.hidden = isPhoto;
 
-  photoOnlyElements.forEach((el) => { (el as HTMLElement).style.display = isPhoto ? '' : 'none'; });
-  videoOnlyElements.forEach((el) => { (el as HTMLElement).style.display = isPhoto ? 'none' : ''; });
+  photoOnlyElements.forEach((el) => { (el as HTMLElement).hidden = !isPhoto; });
+  videoOnlyElements.forEach((el) => { (el as HTMLElement).hidden = isPhoto; });
 
   resetFileSelection();
 }
 
 export function initUploader(options: { onUploadSuccess: () => void }) {
-  const uploadModal = getDocEl('upload-modal-overlay');
+  const uploadModal = getDocEl<HTMLDialogElement>('upload-modal-overlay');
   const openUploadModalBtn = document.getElementById('btn-open-upload-modal');
   const closeUploadModalBtn = document.getElementById('btn-close-upload-modal');
   const form = document.getElementById('cms-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
   const submitBtnText = document.getElementById('submit-btn-text');
 
+  setupDialog(uploadModal, () => {
+    resetFileSelection();
+    form?.reset();
+  });
+
   const tabPhotoBtn = document.getElementById('tab-photo');
   const tabVideoBtn = document.getElementById('tab-video');
+
+  function ensurePreviewImg(container: HTMLElement | null, id: string, alt: string): HTMLImageElement | null {
+    if (!container) return null;
+    let img = document.getElementById(id) as HTMLImageElement | null;
+    if (!img) {
+      img = document.createElement('img');
+      img.id = id;
+      img.className = 'preview-image preview-contain';
+      img.alt = alt;
+      container.prepend(img);
+    }
+    return img;
+  }
 
   const dropZonePhoto = document.getElementById('drop-zone-photo');
   const fileInputPhoto = document.getElementById('file-input-photo') as HTMLInputElement | null;
   const previewContainerPhoto = document.getElementById('preview-container-photo');
-  const imgPreviewPhoto = document.getElementById('image-preview-photo') as HTMLImageElement | null;
   const removeBtnPhoto = document.getElementById('remove-btn-photo');
+  const imgPreviewPhoto = ensurePreviewImg(previewContainerPhoto, 'image-preview-photo', 'Selected photo preview');
 
   const dropZoneVideo = document.getElementById('drop-zone-video');
   const fileInputVideo = document.getElementById('file-input-video') as HTMLInputElement | null;
@@ -473,8 +491,8 @@ export function initUploader(options: { onUploadSuccess: () => void }) {
   const dropZonePoster = document.getElementById('drop-zone-poster');
   const fileInputPoster = document.getElementById('file-input-poster') as HTMLInputElement | null;
   const previewContainerPoster = document.getElementById('preview-container-poster');
-  const imgPreviewPoster = document.getElementById('image-preview-poster') as HTMLImageElement | null;
   const removeBtnPoster = document.getElementById('remove-btn-poster');
+  const imgPreviewPoster = ensurePreviewImg(previewContainerPoster, 'image-preview-poster', 'Selected poster preview');
 
   setupDropzone(dropZonePhoto, fileInputPhoto, 'photo', previewContainerPhoto, imgPreviewPhoto, removeBtnPhoto);
   setupDropzone(dropZoneVideo, fileInputVideo, 'video', previewContainerVideo, videoPreview, removeBtnVideo);
@@ -485,17 +503,13 @@ export function initUploader(options: { onUploadSuccess: () => void }) {
 
   if (openUploadModalBtn) {
     openUploadModalBtn.addEventListener('click', () => {
-      uploadModal.classList.add('open');
-      updateBodyScrollState();
+      openModal(uploadModal);
     });
   }
 
   if (closeUploadModalBtn) {
     closeUploadModalBtn.addEventListener('click', () => {
-      uploadModal.classList.remove('open');
-      resetFileSelection();
-      form?.reset();
-      updateBodyScrollState();
+      void closeModal(uploadModal);
     });
   }
 
@@ -562,10 +576,7 @@ export function initUploader(options: { onUploadSuccess: () => void }) {
         if (res.ok && data.success) {
           const titleVal = (titleEl?.value || '').trim();
           showToast(titleVal ? 'archived successfully' : 'saved as draft', 'success');
-          form.reset();
-          resetFileSelection();
-          uploadModal.classList.remove('open');
-          updateBodyScrollState();
+          void closeModal(uploadModal);
           options.onUploadSuccess();
         } else {
           showToast(data.error || 'upload failed', 'error');

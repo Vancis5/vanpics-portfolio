@@ -1,9 +1,9 @@
 import { API_BASE_URL } from './utils.js';
-import { getDocEl, showToast, updateBodyScrollState } from './ui.js';
+import { getDocEl, showToast, openModal, closeModal, setupDialog } from './ui.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
 
 export function initUtilities(options: { onDbSorted: () => void }) {
-  const utilitiesModal = getDocEl('utilities-modal-overlay');
+  const utilitiesModal = getDocEl<HTMLDialogElement>('utilities-modal-overlay');
   const openUtilitiesModalBtn = document.getElementById('btn-open-utilities-modal');
   const closeUtilitiesModalBtn = document.getElementById('btn-close-utilities-modal');
   const runDbSortBtn = document.getElementById('btn-run-db-sort') as HTMLButtonElement | null;
@@ -12,21 +12,28 @@ export function initUtilities(options: { onDbSorted: () => void }) {
   const purgeCdnCacheText = document.getElementById('btn-purge-cdn-cache-text');
   const utilityTerminal = document.getElementById('utility-terminal');
 
+  setupDialog(utilitiesModal, () => {
+    if (utilityTerminal) {
+      utilityTerminal.style.display = 'none';
+      utilityTerminal.innerText = '';
+      utilityTerminal.classList.remove('has-error', 'has-success');
+    }
+  });
+
   if (openUtilitiesModalBtn) {
     openUtilitiesModalBtn.addEventListener('click', () => {
-      utilitiesModal.classList.add('open');
-      updateBodyScrollState();
       if (utilityTerminal) {
         utilityTerminal.style.display = 'none';
         utilityTerminal.innerText = '';
+        utilityTerminal.classList.remove('has-error', 'has-success');
       }
+      openModal(utilitiesModal);
     });
   }
 
   if (closeUtilitiesModalBtn) {
     closeUtilitiesModalBtn.addEventListener('click', () => {
-      utilitiesModal.classList.remove('open');
-      updateBodyScrollState();
+      void closeModal(utilitiesModal);
     });
   }
 
@@ -40,9 +47,10 @@ export function initUtilities(options: { onDbSorted: () => void }) {
 
       runDbSortBtn.disabled = true;
       runDbSortText.innerText = 'sorting collections...';
-      
+
       if (utilityTerminal) {
         utilityTerminal.style.display = 'block';
+        utilityTerminal.classList.remove('has-error', 'has-success');
         utilityTerminal.innerText = '> connecting to worker...\n';
       }
 
@@ -50,9 +58,7 @@ export function initUtilities(options: { onDbSorted: () => void }) {
         if (utilityTerminal) utilityTerminal.innerText += '> POST /api/admin/sort-db\n';
         const res = await fetch(`${API_BASE_URL}/api/admin/sort-db`, {
           method: 'POST',
-          headers: {
-            'X-Admin-Token': token
-          }
+          headers: { 'X-Admin-Token': token }
         });
 
         if (handleUnauthorized(res)) return;
@@ -61,19 +67,22 @@ export function initUtilities(options: { onDbSorted: () => void }) {
         if (res.ok && data.success) {
           showToast('database sorted successfully', 'success');
           if (utilityTerminal) {
-            utilityTerminal.innerText += `> success! parsed and sorted:\n  - ${data.sortedPhotos} photos\n  - ${data.sortedVideos} videos\n> flushed api cache successfully!\n`;
+            utilityTerminal.classList.add('has-success');
+            utilityTerminal.innerText += `> sorted ${data.sortedPhotos} photos, ${data.sortedVideos} videos\n> api cache flushed\n`;
           }
           options.onDbSorted();
         } else {
           showToast(data.error || 'sorting failed', 'error');
           if (utilityTerminal) {
-            utilityTerminal.innerText += `> error: ${data.error || 'failed to execute database sort.'}\n`;
+            utilityTerminal.classList.add('has-error');
+            utilityTerminal.innerText += `> error: ${data.error || 'failed to execute database sort'}\n`;
           }
         }
-      } catch (err) {
+      } catch {
         showToast('server connection failed', 'error');
         if (utilityTerminal) {
-          utilityTerminal.innerText += `> error: connection to backend failed.\n`;
+          utilityTerminal.classList.add('has-error');
+          utilityTerminal.innerText += '> error: connection to backend failed\n';
         }
       } finally {
         runDbSortBtn.disabled = false;
@@ -95,6 +104,7 @@ export function initUtilities(options: { onDbSorted: () => void }) {
 
       if (utilityTerminal) {
         utilityTerminal.style.display = 'block';
+        utilityTerminal.classList.remove('has-error', 'has-success');
         utilityTerminal.innerText = '> invalidating edge cache keys...\n';
       }
 
@@ -102,9 +112,7 @@ export function initUtilities(options: { onDbSorted: () => void }) {
         if (utilityTerminal) utilityTerminal.innerText += '> POST /api/admin/purge-cache\n';
         const res = await fetch(`${API_BASE_URL}/api/admin/purge-cache`, {
           method: 'POST',
-          headers: {
-            'X-Admin-Token': token
-          }
+          headers: { 'X-Admin-Token': token }
         });
 
         if (handleUnauthorized(res)) return;
@@ -113,18 +121,21 @@ export function initUtilities(options: { onDbSorted: () => void }) {
         if (res.ok && data.success) {
           showToast('edge cdn cache purged successfully', 'success');
           if (utilityTerminal) {
-            utilityTerminal.innerText += `> success! invalidated ${data.purgedCount} local edge cache objects.\n> global edge nodes revalidate within 60s.\n`;
+            utilityTerminal.classList.add('has-success');
+            utilityTerminal.innerText += `> invalidated ${data.purgedCount} edge cache objects\n> global nodes revalidate within 60s\n`;
           }
         } else {
           showToast(data.error || 'purge failed', 'error');
           if (utilityTerminal) {
-            utilityTerminal.innerText += `> error: ${data.error || 'failed to purge cache.'}\n`;
+            utilityTerminal.classList.add('has-error');
+            utilityTerminal.innerText += `> error: ${data.error || 'failed to purge cache'}\n`;
           }
         }
-      } catch (err) {
+      } catch {
         showToast('server connection failed', 'error');
         if (utilityTerminal) {
-          utilityTerminal.innerText += `> error: connection to cdn gateway failed.\n`;
+          utilityTerminal.classList.add('has-error');
+          utilityTerminal.innerText += '> error: connection to cdn gateway failed\n';
         }
       } finally {
         purgeCdnCacheBtn.disabled = false;

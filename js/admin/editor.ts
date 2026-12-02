@@ -6,7 +6,7 @@ import {
 } from './utils.js';
 import { updateArchiveItem, replacePhotoItem, deleteArchiveItem } from './api.js';
 import { runPhotoPipeline, isImageFile } from './pipeline.js';
-import { getDocEl, showToast, updateBodyScrollState } from './ui.js';
+import { getDocEl, showToast, openModal, closeModal, setupDialog } from './ui.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
 
 let currentlyEditingItem: any = null;
@@ -128,8 +128,8 @@ export function openEditModal(type: string, id: string | number, itemsList: any[
   const editVideoOnly = document.querySelectorAll('.edit-video-only');
 
   const isPhoto = type === 'photo';
-  editPhotoOnly.forEach((el) => { (el as HTMLElement).style.display = isPhoto ? '' : 'none'; });
-  editVideoOnly.forEach((el) => { (el as HTMLElement).style.display = isPhoto ? 'none' : ''; });
+  editPhotoOnly.forEach((el) => { (el as HTMLElement).hidden = !isPhoto; });
+  editVideoOnly.forEach((el) => { (el as HTMLElement).hidden = isPhoto; });
 
   if (isPhoto) {
     if (editCategory) editCategory.value = item.category || '';
@@ -158,10 +158,9 @@ export function openEditModal(type: string, id: string | number, itemsList: any[
     if (!mediaSrc) placeholderPreview.textContent = isPhoto ? 'photo preview' : 'video asset';
   }
 
-  const editModal = document.getElementById('edit-modal-overlay');
+  const editModal = document.getElementById('edit-modal-overlay') as HTMLDialogElement | null;
   if (editModal) {
-    editModal.classList.add('open');
-    updateBodyScrollState();
+    openModal(editModal);
     updateEditNavArrows();
   }
 }
@@ -170,20 +169,32 @@ export function initEditor(options: {
   getArchivesList: () => any[];
   onArchiveUpdated: () => void;
 }) {
-  const editModal = getDocEl('edit-modal-overlay');
+  const editModal = getDocEl<HTMLDialogElement>('edit-modal-overlay');
   const closeEditModalBtn = document.getElementById('btn-close-edit-modal');
   const editCancelBtn = document.getElementById('edit-cancel-btn');
   const editForm = document.getElementById('edit-cms-form') as HTMLFormElement | null;
 
-  const confirmModal = getDocEl('confirm-modal-overlay');
+  const confirmModal = getDocEl<HTMLDialogElement>('confirm-modal-overlay');
   const cancelDeleteBtn = document.getElementById('btn-cancel-delete');
   const confirmDeleteBtn = document.getElementById('btn-confirm-delete');
   const editDeleteBtn = document.getElementById('edit-delete-btn');
   const confirmDeleteText = document.getElementById('confirm-delete-text');
 
+  setupDialog(editModal, resetEditModalState);
+  setupDialog(confirmModal);
+
   const editFileInput = document.getElementById('edit-photo-file-input') as HTMLInputElement | null;
   const editFileStatus = document.getElementById('edit-photo-file-status');
-  const editPreviewImg = document.getElementById('edit-media-preview-img') as HTMLImageElement | null;
+  const editPreviewContainer = document.querySelector('#edit-modal-overlay .edit-preview-container') as HTMLElement | null;
+  let editPreviewImg = document.getElementById('edit-media-preview-img') as HTMLImageElement | null;
+  if (!editPreviewImg && editPreviewContainer) {
+    editPreviewImg = document.createElement('img');
+    editPreviewImg.id = 'edit-media-preview-img';
+    editPreviewImg.className = 'edit-preview-media';
+    editPreviewImg.alt = 'Asset media preview';
+    editPreviewImg.style.display = 'none';
+    editPreviewContainer.prepend(editPreviewImg);
+  }
 
   const prevEditBtn = document.getElementById('btn-edit-prev');
   const nextEditBtn = document.getElementById('btn-edit-next');
@@ -215,9 +226,7 @@ export function initEditor(options: {
   }
 
   const handleCloseEdit = () => {
-    editModal.classList.remove('open');
-    resetEditModalState();
-    updateBodyScrollState();
+    void closeModal(editModal);
   };
 
   if (closeEditModalBtn) closeEditModalBtn.addEventListener('click', handleCloseEdit);
@@ -322,27 +331,23 @@ export function initEditor(options: {
     editDeleteBtn.addEventListener('click', () => {
       if (!currentlyEditingItem) return;
       confirmDeleteText.innerText = `are you sure you want to permanently delete the ${currentlyEditingItem.type} "${currentlyEditingItem.title || 'untitled'}"? this action cannot be undone.`;
-      confirmModal.classList.add('open');
-      updateBodyScrollState();
+      openModal(confirmModal);
     });
   }
 
   if (cancelDeleteBtn) {
     cancelDeleteBtn.addEventListener('click', () => {
-      confirmModal.classList.remove('open');
-      updateBodyScrollState();
+      void closeModal(confirmModal);
     });
   }
 
   if (confirmDeleteBtn) {
     confirmDeleteBtn.addEventListener('click', async () => {
       if (!currentlyEditingItem) return;
-      confirmModal.classList.remove('open');
       const { id, type } = currentlyEditingItem;
+      void closeModal(confirmModal);
       await deleteItem(type, id);
-      editModal.classList.remove('open');
-      resetEditModalState();
-      updateBodyScrollState();
+      void closeModal(editModal);
     });
   }
 
@@ -423,9 +428,7 @@ export function initEditor(options: {
         const data = await res.json();
         if (res.ok && data.success) {
           showToast('asset updated successfully', 'success');
-          editModal.classList.remove('open');
-          resetEditModalState();
-          updateBodyScrollState();
+          void closeModal(editModal);
           options.onArchiveUpdated();
         } else {
           showToast(data.error || 'update failed', 'error');
