@@ -121,7 +121,13 @@ export function validateVideoFields(formData) {
 }
 
 export function isFileLike(value, prefix) {
-  return value && typeof value.arrayBuffer === 'function' && String(value.type || '').startsWith(prefix);
+  if (!value || typeof value.arrayBuffer !== 'function') return false;
+  const type = String(value.type || '').toLowerCase();
+  if (type.startsWith(prefix)) return true;
+  if (prefix === 'video/' && (!type || type === 'application/octet-stream') && /\.(mp4|webm|mov)$/i.test(String(value.name || ''))) {
+    return true;
+  }
+  return false;
 }
 
 export function parsePagination(searchParams) {

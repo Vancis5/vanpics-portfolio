@@ -39,7 +39,7 @@ import {
   batchUpdateVideosSortOrder,
 } from './media-repository.js';
 
-// 30 MB for images, 100 MB for videos
+// 30 MB for images, 60 MB for videos
 const MAX_IMAGE_SIZE = 30 * 1024 * 1024;
 const MAX_VIDEO_SIZE = 60 * 1024 * 1024;
 
@@ -291,6 +291,7 @@ export async function uploadPhoto(request, env) {
     errors.push('missing processed image assets');
   }
 
+  if (rawFile && !isFileLike(rawFile, 'image/')) errors.push('raw field must be a valid image file');
   if (lbFile && !isFileLike(lbFile, 'image/')) errors.push('lb field must be a valid image file');
   if (photoFile?.size > MAX_IMAGE_SIZE) errors.push(`photo exceeds ${MAX_IMAGE_SIZE / 1024 / 1024}MB limit`);
   if (thumbFile?.size > MAX_IMAGE_SIZE) errors.push(`thumbnail exceeds ${MAX_IMAGE_SIZE / 1024 / 1024}MB limit`);

@@ -186,6 +186,17 @@ async function signJWT(payload, secret) {
   return `${headerStr}.${payloadStr}.${signatureStr}`;
 }
 
+function isJwtToken(token) {
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts.every((p) => /^[A-Za-z0-9_-]+$/.test(p))) return false;
+  try {
+    const header = base64UrlDecodeJson(parts[0]);
+    return Boolean(header && header.alg === 'HS256' && header.typ === 'JWT');
+  } catch {
+    return false;
+  }
+}
+
 // Verify JWT signature natively with HMAC SHA-256
 async function verifyJWT(token, secret) {
   const parts = token.split('.');
@@ -305,13 +316,13 @@ export async function assertAdmin(request, env) {
 
   const jwtSecret = env.JWT_SECRET || env.ADMIN_SECRET;
 
-  // 1. If it's a JWT, verify the signature & expiry
-  const parts = adminToken.split('.');
-  if (parts.length === 3) {
+  // 1. If it's a JWT, verify signature & expiry and fail closed without incrementing login rate limits
+  if (isJwtToken(adminToken)) {
     const payload = await verifyJWT(adminToken, jwtSecret);
     if (payload && payload.exp && payload.exp > Math.floor(Date.now() / 1000)) {
       return { ok: true, token: adminToken };
     }
+    return { ok: false, status: 401, error: 'unauthorized: session expired' };
   }
 
   // 2. Otherwise, check if it's the raw master password (Timing-safe comparison using SHA-256)
