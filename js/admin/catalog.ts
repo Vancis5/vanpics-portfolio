@@ -151,9 +151,8 @@ export function initCatalog(options: {
   if (btnClearFiltersMobile) btnClearFiltersMobile.addEventListener('click', handleClearFilters);
 
   if (itemsContainer) {
-    itemsContainer.addEventListener('click', (e: Event) => {
-      const target = e.target as HTMLElement;
-      if (!target) return;
+    const activateCard = (target: EventTarget | null) => {
+      if (!(target instanceof Element)) return;
       const card = target.closest('.asset-card') as HTMLElement | null;
       if (card) {
         const id = card.dataset.id;
@@ -161,6 +160,24 @@ export function initCatalog(options: {
         if (id && type) {
           options.onOpenEdit(type, id);
         }
+      }
+    };
+
+    itemsContainer.addEventListener('click', (e: Event) => activateCard(e.target));
+
+    itemsContainer.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        activateCard(e.target);
+      } else if (e.key === ' ') {
+        e.preventDefault();
+      }
+    });
+
+    itemsContainer.addEventListener('keyup', (e: KeyboardEvent) => {
+      if (e.key === ' ') {
+        e.preventDefault();
+        activateCard(e.target);
       }
     });
   }

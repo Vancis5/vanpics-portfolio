@@ -27,20 +27,40 @@ test.describe('Login Page Security & UX Tests', () => {
     await expect(inputWrapper).not.toHaveClass(/has-error/);
   });
 
-  test('Password toggle switches input type and aria-label', async ({ page }) => {
+  test('Password toggle switches input type, aria-label, and aria-pressed via keyboard', async ({ page }) => {
     const input = page.locator('#login-secret-token');
     const toggleBtn = page.locator('#login-toggle-password-btn');
 
     await expect(input).toHaveAttribute('type', 'password');
     await expect(toggleBtn).toHaveAttribute('aria-label', 'Show password');
+    await expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
 
-    await toggleBtn.click();
+    await toggleBtn.focus();
+    await expect(toggleBtn).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(input).toHaveAttribute('type', 'text');
     await expect(toggleBtn).toHaveAttribute('aria-label', 'Hide password');
+    await expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
 
     await toggleBtn.click();
     await expect(input).toHaveAttribute('type', 'password');
     await expect(toggleBtn).toHaveAttribute('aria-label', 'Show password');
+    await expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('Clears locally expired JWT instead of redirect-looping to admin.html', async ({ page }) => {
+    const expiredPayload = Buffer.from(JSON.stringify({ sub: 'admin', exp: 1000 })).toString('base64url');
+    const expiredJwt = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${expiredPayload}.sig`;
+
+    await page.evaluate((tok) => {
+      localStorage.setItem('vanpics_admin_token', tok);
+    }, expiredJwt);
+
+    await page.goto('/login.html', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/login\.html/);
+    await expect(page.locator('#login-secret-token')).toBeVisible();
+    const cleared = await page.evaluate(() => localStorage.getItem('vanpics_admin_token'));
+    expect(cleared).toBeNull();
   });
 
   test('Handles 401 invalid token with error styling and clears error on typing', async ({ page }) => {
