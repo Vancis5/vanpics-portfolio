@@ -524,22 +524,7 @@ export function initUploader(options: { onUploadSuccess: () => void }) {
       const videoBlob = processedVideoBlob;
       const posterBlob = processedPosterBlob;
 
-      if (currentMode === 'photo') {
-        if (!photoBlob || !thumbBlob) {
-          showToast('processing file...', 'error');
-          return;
-        }
-      } else if (!videoBlob || !posterBlob) {
-        showToast('processing files...', 'error');
-        return;
-      }
-
-      submitBtn.disabled = true;
-      submitBtnText.innerText = 'cataloging...';
-
-      const token = getAdminToken();
       const formData = new FormData();
-
       const titleEl = document.getElementById('title') as HTMLInputElement | null;
       const dateEl = document.getElementById('date') as HTMLInputElement | null;
       const locEl = document.getElementById('location') as HTMLInputElement | null;
@@ -548,13 +533,11 @@ export function initUploader(options: { onUploadSuccess: () => void }) {
       const heroEl = document.getElementById('hero-slide') as HTMLInputElement | null;
       const musicEl = document.getElementById('music') as HTMLInputElement | null;
 
-      formData.append('title', titleEl?.value || '');
-      formData.append('date', dateEl?.value || '');
-      formData.append('location', locEl?.value || '');
-      formData.append('desc', plaintextToHtml(descEl?.value || ''));
-      formData.append('aspectRatio', String(computedAspectRatio));
-
       if (currentMode === 'photo') {
+        if (!photoBlob || !thumbBlob) {
+          showToast('processing file...', 'error');
+          return;
+        }
         formData.append('photo', photoBlob);
         formData.append('thumb', thumbBlob);
         if (rawBlob) formData.append('raw', rawBlob, 'raw.webp');
@@ -562,10 +545,24 @@ export function initUploader(options: { onUploadSuccess: () => void }) {
         formData.append('category', catEl?.value || '');
         formData.append('heroSlide', String(Boolean(heroEl?.checked)));
       } else {
-        formData.append('video', videoBlob!);
-        formData.append('poster', posterBlob!);
+        if (!videoBlob || !posterBlob) {
+          showToast('processing files...', 'error');
+          return;
+        }
+        formData.append('video', videoBlob);
+        formData.append('poster', posterBlob);
         formData.append('music', musicEl?.value || '');
       }
+
+      submitBtn.disabled = true;
+      submitBtnText.innerText = 'cataloging...';
+
+      const token = getAdminToken();
+      formData.append('title', titleEl?.value || '');
+      formData.append('date', dateEl?.value || '');
+      formData.append('location', locEl?.value || '');
+      formData.append('desc', plaintextToHtml(descEl?.value || ''));
+      formData.append('aspectRatio', String(computedAspectRatio));
 
       try {
         const res = await uploadArchiveItem(currentMode, formData, token);
