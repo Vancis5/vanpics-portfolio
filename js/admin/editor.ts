@@ -450,10 +450,12 @@ export function initEditor(options: {
     );
     const nextIndex = currentIndex + delta;
     if (currentIndex !== -1 && nextIndex >= 0 && nextIndex < cards.length) {
-      const targetCard = cards[nextIndex];
-      const { type, id } = targetCard.dataset;
-      if (type && id) {
-        openEditModal(type, id, options.getArchivesList());
+      const targetCard = cards.at(nextIndex);
+      if (targetCard) {
+        const { type, id } = targetCard.dataset;
+        if (type && id) {
+          openEditModal(type, id, options.getArchivesList());
+        }
       }
     }
   };
