@@ -85,7 +85,7 @@ test.describe('Login Page Security & UX Tests', () => {
     await expect(input).toHaveAttribute('aria-invalid', 'true');
 
     // Typing new character should clear the error state immediately
-    await input.press('Backspace');
+    await input.press('a');
     await expect(errorMsg).toHaveText('');
     await expect(inputWrapper).not.toHaveClass(/has-error/);
     await expect(input).toHaveAttribute('aria-invalid', 'false');
@@ -121,7 +121,7 @@ test.describe('Login Page Security & UX Tests', () => {
 
   test('Passes remember header and saves token to localStorage when checked', async ({ page }) => {
     let requestedUrl = '';
-    let requestHeaders: Record<string, string> = {};
+    let requestHeaders = {};
 
     await page.route('**/api/admin/verify*', async (route) => {
       requestedUrl = route.request().url();
