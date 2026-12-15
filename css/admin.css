@@ -171,8 +171,16 @@ input {
 
 .header-actions {
   display: flex;
+  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.header-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--border-strong);
 }
 
 .btn-add-media {
@@ -183,8 +191,8 @@ input {
   padding: 0 18px;
   border: 1px solid var(--text-sand);
   border-radius: 8px;
-  background: transparent;
-  color: var(--text-sand);
+  background: var(--text-sand);
+  color: #0a0a0a;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -194,7 +202,8 @@ input {
 
 .btn-add-media:hover {
   border-color: var(--text);
-  color: var(--text);
+  background: var(--text);
+  color: #0a0a0a;
 }
 
 .btn-ghost {
@@ -531,8 +540,6 @@ button,
 .catalog-status-msg {
   margin-top: 48px;
   padding: 64px 16px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 10px;
   text-align: center;
   color: var(--text-muted);
 }

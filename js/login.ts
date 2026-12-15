@@ -1,10 +1,13 @@
 import { API_BASE_URL } from './admin/utils.js';
+import { consumeAuthCurtain, transitionWithCurtain } from './curtain.js';
 
 const savedToken = localStorage.getItem('vanpics_admin_token') || sessionStorage.getItem('vanpics_admin_token') || '';
 if (savedToken) {
   window.location.replace('admin.html');
 } else {
   document.addEventListener('DOMContentLoaded', () => {
+    const hideCurtain = consumeAuthCurtain();
+    if (hideCurtain) hideCurtain();
     const loginForm = document.getElementById('login-form') as HTMLFormElement | null;
     const loginSecretInput = document.getElementById('login-secret-token') as HTMLInputElement | null;
     const loginRememberCheckbox = document.getElementById('login-remember-token') as HTMLInputElement | null;
@@ -94,7 +97,7 @@ if (savedToken) {
             sessionStorage.setItem('vanpics_admin_token', tokenToStore);
           }
 
-          window.location.replace('admin.html');
+          transitionWithCurtain('logging in', 'admin.html');
         } else {
           const errJson = await res.json().catch(() => null);
 

@@ -1,5 +1,6 @@
 import { API_BASE_URL } from './utils.js';
 import { toast } from './toast.js';
+import { consumeAuthCurtain, transitionWithCurtain } from '../curtain.js';
 
 let currentAdminToken = localStorage.getItem('vanpics_admin_token') || sessionStorage.getItem('vanpics_admin_token') || '';
 
@@ -30,7 +31,7 @@ export function handleUnauthorized(res: { status: number }): boolean {
   return false;
 }
 
-export async function verifyToken(token: string) {
+export async function verifyToken(token: string, onReady?: () => void) {
   if (!token) return;
   const isRemember = !!localStorage.getItem('vanpics_admin_token');
 
@@ -54,6 +55,7 @@ export async function verifyToken(token: string) {
         }
       }
       document.body.style.visibility = 'visible';
+      onReady?.();
     } else {
       localStorage.removeItem('vanpics_admin_token');
       sessionStorage.removeItem('vanpics_admin_token');
@@ -61,21 +63,23 @@ export async function verifyToken(token: string) {
     }
   } catch {
     document.body.style.visibility = 'visible';
+    onReady?.();
   }
 }
 
 export function initAuth() {
+  const hideCurtain = consumeAuthCurtain();
   const logoutBtn = document.getElementById('btn-logout');
 
   logoutBtn?.addEventListener('click', () => {
     localStorage.removeItem('vanpics_admin_token');
     sessionStorage.removeItem('vanpics_admin_token');
-    window.location.replace('login.html');
+    transitionWithCurtain('logging out', 'login.html');
   });
 
   const savedToken = localStorage.getItem('vanpics_admin_token') || sessionStorage.getItem('vanpics_admin_token') || '';
   if (savedToken) {
-    verifyToken(savedToken);
+    verifyToken(savedToken, hideCurtain ?? undefined);
   } else {
     window.location.replace('login.html');
   }
