@@ -6,9 +6,15 @@
       const token = localStorage.getItem('vanpics_admin_token') || sessionStorage.getItem('vanpics_admin_token');
       if (!token) {
         window.location.replace('login.html');
+      } else if (sessionStorage.getItem('vanpics_auth_curtain')) {
+        document.documentElement.classList.add('has-auth-curtain');
       }
     })();
   </script>
+  <style>
+    html.has-auth-curtain { background: #111111; }
+    html.has-auth-curtain body { visibility: hidden; }
+  </style>
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">

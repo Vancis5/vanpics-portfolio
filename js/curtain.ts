@@ -20,6 +20,7 @@ function ensureStyles() {
       justify-content: center;
       gap: 14px;
       opacity: 0;
+      visibility: visible;
       transition: opacity 0.28s ease;
       pointer-events: all;
     }
@@ -56,7 +57,7 @@ function ensureStyles() {
       100% { opacity: 0.12; }
     }
     #${OVERLAY_ID} .curtain-label {
-      font-family: 'DM Mono', 'Inter', monospace;
+      font-family: var(--font-mono);
       font-size: 12px;
       letter-spacing: 0.04em;
       color: #888888;
@@ -106,6 +107,7 @@ export function consumeAuthCurtain(): (() => void) | null {
   sessionStorage.removeItem(CURTAIN_KEY);
 
   const overlay = showAuthCurtain(label, true);
+  document.documentElement.classList.remove('has-auth-curtain');
   return () => {
     requestAnimationFrame(() => {
       overlay.classList.remove('is-immediate', 'is-visible');
