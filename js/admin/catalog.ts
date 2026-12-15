@@ -1,8 +1,11 @@
-import { fetchArchives } from './api.js';
-import { renderArchivesList } from './render.js';
+import { fetchArchives, updateArchiveItem } from './api.js';
+import { getAdminToken, handleUnauthorized } from './auth.js';
+import { renderArchivesList, ViewMode } from './render.js';
+import { toast } from './toast.js';
 
 let activeFilter = localStorage.getItem('vanpics_cms_filter_type') || 'all';
 let searchQuery = localStorage.getItem('vanpics_cms_search') || '';
+let viewMode: ViewMode = (localStorage.getItem('vanpics_cms_view') as ViewMode) || 'grid';
 let globalArchivesList: any[] = [];
 
 export function getArchivesList(): any[] {
@@ -11,27 +14,27 @@ export function getArchivesList(): any[] {
 
 function updateClearButtonVisibility() {
   const btn = document.getElementById('btn-clear-filters');
-  const btnMobile = document.getElementById('btn-clear-filters-mobile');
-
-  const isDefaultSearch = searchQuery === '';
-  const isDefaultType = activeFilter === 'all';
-  
   const sortEl = document.getElementById('filter-sort') as HTMLSelectElement | null;
-  const isDefaultSort = !sortEl || sortEl.value === 'date-desc';
-  
   const groupEl = document.getElementById('filter-group') as HTMLSelectElement | null;
-  const isDefaultGroup = !groupEl || groupEl.value === 'none';
 
-  const shouldBeVisible = !(isDefaultSearch && isDefaultType && isDefaultSort && isDefaultGroup);
+  const isDefault =
+    searchQuery === '' &&
+    activeFilter === 'all' &&
+    (!sortEl || sortEl.value === 'date-desc') &&
+    (!groupEl || groupEl.value === 'none');
 
-  if (btn) {
-    if (shouldBeVisible) btn.classList.add('visible');
-    else btn.classList.remove('visible');
-  }
-  if (btnMobile) {
-    if (shouldBeVisible) btnMobile.classList.add('visible');
-    else btnMobile.classList.remove('visible');
-  }
+  btn?.classList.toggle('visible', !isDefault);
+}
+
+function updateViewToggleUI() {
+  const gridBtn = document.getElementById('view-grid-btn');
+  const listBtn = document.getElementById('view-list-btn');
+  const isGrid = viewMode === 'grid';
+
+  gridBtn?.classList.toggle('active', isGrid);
+  gridBtn?.setAttribute('aria-pressed', isGrid ? 'true' : 'false');
+  listBtn?.classList.toggle('active', !isGrid);
+  listBtn?.setAttribute('aria-pressed', !isGrid ? 'true' : 'false');
 }
 
 export function renderArchives() {
@@ -41,8 +44,9 @@ export function renderArchives() {
   const sortVal = sortEl?.value || 'date-desc';
   const groupVal = groupEl?.value || 'none';
 
-  renderArchivesList(itemsContainer, globalArchivesList, activeFilter, searchQuery, sortVal, groupVal);
+  renderArchivesList(itemsContainer, globalArchivesList, activeFilter, searchQuery, sortVal, groupVal, viewMode);
   updateClearButtonVisibility();
+  updateViewToggleUI();
 }
 
 export async function loadArchives() {
@@ -55,12 +59,11 @@ export async function loadArchives() {
       ...data.videos.map((v: any) => ({ ...v, type: 'video' }))
     ];
 
-    globalArchivesList.sort((a, b) => new Date((b as any).created_at || 0).getTime() - new Date((a as any).created_at || 0).getTime());
-
+    globalArchivesList.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
     renderArchives();
-  } catch (err) {
+  } catch {
     if (itemsContainer) {
-      itemsContainer.innerHTML = `<p style="grid-column: 1 / -1; text-align: center; padding: 4rem 2rem; color: var(--text-muted); font-family: 'DM Mono', monospace; font-size: 0.72rem; text-transform: lowercase;">failed to connect to local database.</p>`;
+      itemsContainer.innerHTML = `<p class="catalog-status-msg">failed to connect to archive database.</p>`;
     }
   }
 }
@@ -88,6 +91,64 @@ function handleClearFilters() {
   renderArchives();
 }
 
+async function saveInlineField(type: string, id: string, field: 'title' | 'location', value: string) {
+  const item = globalArchivesList.find((x) => String(x.id) === String(id) && x.type === type);
+  if (!item) return;
+
+  const token = getAdminToken();
+  if (!token) return;
+
+  const payload = type === 'photo'
+    ? {
+        title: field === 'title' ? (value || 'untitled') : (item.title || 'untitled'),
+        date: item.date || '',
+        location: field === 'location' ? value : (item.location || ''),
+        category: item.category || '',
+        aspectRatio: item.aspectRatio ?? item.aspect_ratio ?? 1,
+        desc: item.desc || '',
+        heroSlide: Boolean(item.hero_slide || item.heroSlide)
+      }
+    : {
+        title: field === 'title' ? (value || 'untitled') : (item.title || 'untitled'),
+        date: item.date || '',
+        location: field === 'location' ? value : (item.location || ''),
+        music: item.music || '',
+        desc: item.desc || ''
+      };
+
+  const retry = () => saveInlineField(type, id, field, value);
+
+  try {
+    const res = await updateArchiveItem(type, id, payload, token);
+    if (handleUnauthorized(res)) return;
+    if (res.ok) {
+      item[field] = payload[field];
+      toast({
+        key: `save-${type}-${id}`,
+        type: 'success',
+        title: 'changes saved',
+        message: payload.title
+      });
+    } else {
+      toast({
+        key: `save-${type}-${id}`,
+        type: 'error',
+        title: "couldn't save",
+        message: payload.title,
+        action: { label: 'retry', onClick: retry }
+      });
+    }
+  } catch {
+    toast({
+      key: `save-${type}-${id}`,
+      type: 'error',
+      title: "couldn't save",
+      message: 'connection failed',
+      action: { label: 'retry', onClick: retry }
+    });
+  }
+}
+
 export function initCatalog(options: {
   onOpenEdit: (type: string, id: string | number) => void;
 }) {
@@ -96,65 +157,100 @@ export function initCatalog(options: {
   const filterSortDrop = document.getElementById('filter-sort') as HTMLSelectElement | null;
   const filterGroupDrop = document.getElementById('filter-group') as HTMLSelectElement | null;
   const btnClearFilters = document.getElementById('btn-clear-filters');
-  const btnClearFiltersMobile = document.getElementById('btn-clear-filters-mobile');
+  const gridBtn = document.getElementById('view-grid-btn');
+  const listBtn = document.getElementById('view-list-btn');
   const itemsContainer = document.getElementById('items-container');
 
-  // Restore cached search and filter parameters on load
   if (searchInput) searchInput.value = searchQuery;
   if (filterTypeDrop) filterTypeDrop.value = activeFilter;
   if (filterSortDrop) filterSortDrop.value = localStorage.getItem('vanpics_cms_filter_sort') || 'date-desc';
   if (filterGroupDrop) filterGroupDrop.value = localStorage.getItem('vanpics_cms_filter_group') || 'none';
 
-  if (searchInput) {
-    searchInput.addEventListener('input', (e: Event) => {
-      searchQuery = (e.target as HTMLInputElement).value.trim();
-      localStorage.setItem('vanpics_cms_search', searchQuery);
-      renderArchives();
+  document.querySelectorAll<HTMLElement>('.select-pill').forEach((pill) => {
+    let wasOpen = false;
+    pill.addEventListener('pointerdown', () => {
+      const select = pill.querySelector('select');
+      wasOpen = Boolean(select?.matches(':open'));
     });
-  }
-
-  if (filterTypeDrop) {
-    filterTypeDrop.addEventListener('change', (e: Event) => {
-      activeFilter = (e.target as HTMLSelectElement).value;
-      localStorage.setItem('vanpics_cms_filter_type', activeFilter);
-      renderArchives();
-      (e.target as HTMLElement).blur();
+    pill.addEventListener('click', (e) => {
+      const select = pill.querySelector('select');
+      if (!select || e.target === select) return;
+      if (wasOpen) {
+        wasOpen = false;
+        return;
+      }
+      select.focus();
+      select.showPicker?.();
     });
-  }
+  });
 
-  if (filterSortDrop) {
-    filterSortDrop.addEventListener('change', (e: Event) => {
-      localStorage.setItem('vanpics_cms_filter_sort', (e.target as HTMLSelectElement).value);
-      renderArchives();
-      (e.target as HTMLElement).blur();
-    });
-  }
+  searchInput?.addEventListener('input', (e: Event) => {
+    searchQuery = (e.target as HTMLInputElement).value.trim();
+    localStorage.setItem('vanpics_cms_search', searchQuery);
+    renderArchives();
+  });
 
-  if (filterGroupDrop) {
-    filterGroupDrop.addEventListener('change', (e: Event) => {
-      localStorage.setItem('vanpics_cms_filter_group', (e.target as HTMLSelectElement).value);
-      renderArchives();
-      (e.target as HTMLElement).blur();
-    });
-  }
+  filterTypeDrop?.addEventListener('change', (e: Event) => {
+    activeFilter = (e.target as HTMLSelectElement).value;
+    localStorage.setItem('vanpics_cms_filter_type', activeFilter);
+    renderArchives();
+  });
 
-  if (btnClearFilters) btnClearFilters.addEventListener('click', handleClearFilters);
-  if (btnClearFiltersMobile) btnClearFiltersMobile.addEventListener('click', handleClearFilters);
+  filterSortDrop?.addEventListener('change', (e: Event) => {
+    localStorage.setItem('vanpics_cms_filter_sort', (e.target as HTMLSelectElement).value);
+    renderArchives();
+  });
+
+  filterGroupDrop?.addEventListener('change', (e: Event) => {
+    localStorage.setItem('vanpics_cms_filter_group', (e.target as HTMLSelectElement).value);
+    renderArchives();
+  });
+
+  gridBtn?.addEventListener('click', () => {
+    viewMode = 'grid';
+    localStorage.setItem('vanpics_cms_view', 'grid');
+    renderArchives();
+  });
+
+  listBtn?.addEventListener('click', () => {
+    viewMode = 'list';
+    localStorage.setItem('vanpics_cms_view', 'list');
+    renderArchives();
+  });
+
+  btnClearFilters?.addEventListener('click', handleClearFilters);
 
   if (itemsContainer) {
     itemsContainer.addEventListener('click', (e: Event) => {
-      const target = e.target as HTMLElement;
-      if (!target) return;
-      const card = target.closest('.asset-card') as HTMLElement | null;
-      if (card) {
-        const id = card.dataset.id;
-        const type = card.dataset.type;
-        if (id && type) {
-          options.onOpenEdit(type, id);
-        }
+      const target = e.target as HTMLElement | null;
+      if (!target || target.closest('input.list-inp')) return;
+
+      const card = target.closest('.asset-card, .list-row') as HTMLElement | null;
+      if (card?.dataset.id && card.dataset.type) {
+        options.onOpenEdit(card.dataset.type, card.dataset.id);
+      }
+    });
+
+    itemsContainer.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return;
+      const target = e.target as HTMLElement | null;
+      if (!target || !target.classList.contains('asset-card')) return;
+      if (target.dataset.id && target.dataset.type) {
+        options.onOpenEdit(target.dataset.type, target.dataset.id);
+      }
+    });
+
+    itemsContainer.addEventListener('change', (e: Event) => {
+      const input = e.target as HTMLInputElement | null;
+      if (!input || !input.classList.contains('list-inp')) return;
+      const row = input.closest('.list-row') as HTMLElement | null;
+      const field = input.dataset.field as 'title' | 'location' | undefined;
+      if (row?.dataset.id && row.dataset.type && field) {
+        saveInlineField(row.dataset.type, row.dataset.id, field, input.value.trim());
       }
     });
   }
 
+  updateViewToggleUI();
   loadArchives();
 }

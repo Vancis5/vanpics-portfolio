@@ -1,27 +1,15 @@
-import {
-  MAX_IMAGE_BYTES,
-  MAX_VIDEO_BYTES,
-  plaintextToHtml
-} from './utils.js';
+import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, plaintextToHtml } from './utils.js';
 import { uploadArchiveItem } from './api.js';
 import { resizeImage } from './pipeline.js';
-import { getDocEl, showToast, updateBodyScrollState } from './ui.js';
+import { openDialog, closeDialog, setSwitchState } from './ui.js';
+import { toast } from './toast.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
 
 let currentMode: 'photo' | 'video' = 'photo';
-
 let selectedFile: File | null = null;
 let selectedVideoFile: File | null = null;
 let selectedPosterFile: File | null = null;
 let activeVideoObjectUrl: string | null = null;
-
-function clearActiveVideoObjectUrl() {
-  if (activeVideoObjectUrl) {
-    URL.revokeObjectURL(activeVideoObjectUrl);
-    activeVideoObjectUrl = null;
-  }
-}
-
 let computedAspectRatio = 1.0;
 
 let processedPhotoBlob: Blob | null = null;
@@ -31,11 +19,38 @@ let processedLbBlob: Blob | null = null;
 let processedVideoBlob: Blob | null = null;
 let processedPosterBlob: Blob | null = null;
 
-function setStepState(step: string, state: 'active' | 'success' | 'failed' | string) {
-  const el = document.getElementById(`step-${step}`);
-  if (el) {
-    el.className = `pipeline-step ${state}`;
+function clearActiveVideoObjectUrl() {
+  if (activeVideoObjectUrl) {
+    URL.revokeObjectURL(activeVideoObjectUrl);
+    activeVideoObjectUrl = null;
   }
+}
+
+function setInlineError(id: string, msg: string) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = msg;
+}
+
+function updateReadyHint() {
+  const hint = document.getElementById('upload-status-hint');
+  if (!hint) return;
+  if (currentMode === 'photo') {
+    hint.textContent = selectedFile ? '1 file ready' : 'no file selected';
+  } else {
+    const count = (selectedVideoFile ? 1 : 0) + (selectedPosterFile ? 1 : 0);
+    hint.textContent = count === 0 ? 'no files selected' : `${count} file${count > 1 ? 's' : ''} ready`;
+  }
+}
+
+function checkFormState() {
+  const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
+  if (!submitBtn) return;
+  if (currentMode === 'photo') {
+    submitBtn.disabled = !(selectedFile && processedPhotoBlob && processedThumbBlob);
+  } else {
+    submitBtn.disabled = !(selectedVideoFile && selectedPosterFile && processedVideoBlob && processedPosterBlob);
+  }
+  updateReadyHint();
 }
 
 export function resetFileSelection() {
@@ -43,7 +58,6 @@ export function resetFileSelection() {
   selectedFile = null;
   selectedVideoFile = null;
   selectedPosterFile = null;
-
   processedPhotoBlob = null;
   processedThumbBlob = null;
   processedRawBlob = null;
@@ -51,175 +65,37 @@ export function resetFileSelection() {
   processedVideoBlob = null;
   processedPosterBlob = null;
 
-  const imgPreviewPhoto = document.getElementById('image-preview-photo') as HTMLImageElement | null;
-  const videoPreview = document.getElementById('video-preview') as HTMLVideoElement | null;
-  const imgPreviewPoster = document.getElementById('image-preview-poster') as HTMLImageElement | null;
+  const toggleStage = (emptyId: string, previewId: string, zoneId: string, hasFile: boolean) => {
+    const emptyEl = document.getElementById(emptyId);
+    const previewEl = document.getElementById(previewId);
+    const zoneEl = document.getElementById(zoneId);
+    if (emptyEl) emptyEl.hidden = hasFile;
+    if (previewEl) previewEl.hidden = !hasFile;
+    zoneEl?.classList.toggle('has-file', hasFile);
+  };
 
-  const previewContainerPhoto = document.getElementById('preview-container-photo');
-  const previewContainerVideo = document.getElementById('preview-container-video');
-  const previewContainerPoster = document.getElementById('preview-container-poster');
+  toggleStage('drop-empty-photo', 'preview-container-photo', 'drop-zone-photo', false);
+  toggleStage('drop-empty-video', 'preview-container-video', 'drop-zone-video', false);
+  toggleStage('drop-empty-poster', 'preview-container-poster', 'drop-zone-poster', false);
 
-  const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
-  const pipelineStatus = document.getElementById('pipeline-status');
-
-  const fileInputPhoto = document.getElementById('file-input-photo') as HTMLInputElement | null;
-  const fileInputVideo = document.getElementById('file-input-video') as HTMLInputElement | null;
-  const fileInputPoster = document.getElementById('file-input-poster') as HTMLInputElement | null;
-
-  if (imgPreviewPhoto) imgPreviewPhoto.src = '';
-  if (videoPreview) videoPreview.src = '';
-  if (imgPreviewPoster) imgPreviewPoster.src = '';
-
-  if (previewContainerPhoto) previewContainerPhoto.style.display = 'none';
-  if (previewContainerVideo) previewContainerVideo.style.display = 'none';
-  if (previewContainerPoster) previewContainerPoster.style.display = 'none';
-
-  if (submitBtn) submitBtn.disabled = true;
-  if (pipelineStatus) {
-    pipelineStatus.innerHTML = '<div style="color: var(--text-muted); font-family: \'DM Mono\', monospace; font-size: 0.62rem; text-align: center; padding-top: 1.5rem;">awaiting file upload...</div>';
-  }
-
-  if (fileInputPhoto) fileInputPhoto.value = '';
-  if (fileInputVideo) fileInputVideo.value = '';
-  if (fileInputPoster) fileInputPoster.value = '';
-}
-
-function checkFormState() {
-  const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
-  if (!submitBtn) return;
-
-  if (currentMode === 'photo') {
-    const ok = !!(selectedFile && processedPhotoBlob && processedThumbBlob);
-    submitBtn.disabled = !ok;
-  } else {
-    const ok = !!(selectedVideoFile && selectedPosterFile && processedVideoBlob && processedPosterBlob);
-    submitBtn.disabled = !ok;
-  }
-}
-
-function resetSpecificFile(
-  type: string,
-  input: HTMLInputElement | null,
-  previewContainer: HTMLElement | null,
-  previewEl: HTMLElement | HTMLImageElement | HTMLVideoElement | null
-) {
-  if (input) input.value = '';
-  if (previewContainer) previewContainer.style.display = 'none';
-  if (type === 'video') {
-    clearActiveVideoObjectUrl();
-    if (previewEl) (previewEl as any).src = '';
-    selectedVideoFile = null;
-    processedVideoBlob = null;
-  } else if (type === 'poster') {
-    if (previewEl) (previewEl as any).src = '';
-    selectedPosterFile = null;
-    processedPosterBlob = null;
-  } else {
-    if (previewEl) (previewEl as any).src = '';
-    selectedFile = null;
-    processedPhotoBlob = null;
-    processedThumbBlob = null;
-    processedRawBlob = null;
-    processedLbBlob = null;
-  }
-  checkFormState();
-  const pipelineStatus = document.getElementById('pipeline-status');
-  if (pipelineStatus) {
-    pipelineStatus.innerHTML = '<div style="color: var(--text-muted); font-family: \'DM Mono\', monospace; font-size: 0.62rem; text-align: center; padding-top: 1.5rem;">awaiting file upload...</div>';
-  }
-}
-
-async function processVideoPipeline(videoFile: File, objectUrl?: string) {
-  const pipelineStatus = document.getElementById('pipeline-status');
-  if (!pipelineStatus) return;
-  pipelineStatus.innerHTML = `
-    <div class="pipeline-step" id="step-dimensions">checking dimensions & aspect ratio</div>
-    <div class="pipeline-step" id="step-video-check">verifying video format</div>
-  `;
-
-  setStepState('dimensions', 'active');
-  
-  const videoEl = document.createElement('video');
-  const tempUrl = objectUrl || URL.createObjectURL(videoFile);
-  videoEl.src = tempUrl;
-  videoEl.muted = true;
-  videoEl.playsInline = true;
-  
-  await new Promise(resolve => {
-    videoEl.addEventListener('loadedmetadata', resolve);
+  (['image-preview-photo', 'video-preview', 'image-preview-poster'] as const).forEach((id) => {
+    const el = document.getElementById(id) as HTMLImageElement | HTMLVideoElement | null;
+    if (el) el.src = '';
   });
-  if (!objectUrl) {
-    URL.revokeObjectURL(tempUrl);
-  }
 
-  computedAspectRatio = parseFloat((videoEl.videoWidth / videoEl.videoHeight).toFixed(4));
-  const stepDimensions = document.getElementById('step-dimensions');
-  if (stepDimensions) {
-    stepDimensions.innerText = `aspect ratio: ${computedAspectRatio} (${videoEl.videoWidth}x${videoEl.videoHeight})`;
-  }
-  setStepState('dimensions', 'success');
+  (['file-input-photo', 'file-input-video', 'file-input-poster'] as const).forEach((id) => {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    if (el) el.value = '';
+  });
 
-  setStepState('video-check', 'active');
-  processedVideoBlob = videoFile;
-  setStepState('video-check', 'success');
+  setInlineError('upload-photo-error', '');
+  setInlineError('upload-video-error', '');
+  setInlineError('upload-poster-error', '');
 
   checkFormState();
-  if (processedPosterBlob) {
-    showToast('video ready for upload', 'success');
-  }
-}
-
-async function processPosterPipeline(imgSrc: string) {
-  const pipelineStatus = document.getElementById('pipeline-status');
-  if (!pipelineStatus) return;
-  
-  if (!document.getElementById('step-poster-compress')) {
-    const posterStep = document.createElement('div');
-    posterStep.className = 'pipeline-step';
-    posterStep.id = 'step-poster-compress';
-    posterStep.innerText = 'compressing poster image (1200px, webp)';
-    pipelineStatus.appendChild(posterStep);
-  }
-
-  setStepState('poster-compress', 'active');
-  const img = new Image();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error('poster decode failed'));
-      img.src = imgSrc;
-    });
-  } catch {
-    setStepState('poster-compress', 'failed');
-    showToast('failed to decode poster image', 'error');
-    return;
-  }
-  
-  processedPosterBlob = await resizeImage(img, 1200, 0.75);
-  if (!processedPosterBlob) {
-    setStepState('poster-compress', 'failed');
-    showToast('poster compression failed', 'error');
-    return;
-  }
-  setStepState('poster-compress', 'success');
-
-  checkFormState();
-  if (processedVideoBlob) {
-    showToast('video assets processed successfully', 'success');
-  }
 }
 
 async function processImagePipeline(imgSrc: string) {
-  const pipelineStatus = document.getElementById('pipeline-status');
-  if (!pipelineStatus) return;
-  pipelineStatus.innerHTML = `
-    <div class="pipeline-step" id="step-dimensions">checking dimensions & aspect ratio</div>
-    <div class="pipeline-step" id="step-compress">compressing standard photo (2500px, webp)</div>
-    <div class="pipeline-step" id="step-raw">compressing high-res raw photo (4000px, webp)</div>
-    <div class="pipeline-step" id="step-lb">compressing lightbox photo (1600px, webp)</div>
-    <div class="pipeline-step" id="step-thumbnail">compiling 600px thumbnail</div>
-  `;
-  
   const img = new Image();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -228,366 +104,361 @@ async function processImagePipeline(imgSrc: string) {
       img.src = imgSrc;
     });
   } catch {
-    setStepState('dimensions', 'failed');
-    showToast('failed to decode image file', 'error');
+    setInlineError('upload-photo-error', 'failed to decode image file');
     return;
   }
-  
-  setStepState('dimensions', 'active');
+
   computedAspectRatio = parseFloat((img.width / img.height).toFixed(4));
-  const stepDimensions = document.getElementById('step-dimensions');
-  if (stepDimensions) {
-    stepDimensions.innerText = `aspect ratio: ${computedAspectRatio} (${img.width}x${img.height})`;
-  }
-  setStepState('dimensions', 'success');
-
-  setStepState('compress', 'active');
   processedPhotoBlob = await resizeImage(img, 2500, 0.75);
-  if (!processedPhotoBlob) {
-    setStepState('compress', 'failed');
-    showToast('photo compression failed (memory limit)', 'error');
-    return;
-  }
-  setStepState('compress', 'success');
-
-  setStepState('raw', 'active');
   processedRawBlob = await resizeImage(img, 4000, 0.95);
-  if (!processedRawBlob) {
-    setStepState('raw', 'failed');
-    showToast('raw compression failed (memory limit)', 'error');
-    return;
-  }
-  setStepState('raw', 'success');
-
-  // Lightbox tier is cut from the original (not from the 2500px q75 blob) to avoid double compression.
-  setStepState('lb', 'active');
   processedLbBlob = await resizeImage(img, 1600, 0.8);
-  if (!processedLbBlob) {
-    setStepState('lb', 'failed');
-    showToast('lightbox compression failed (memory limit)', 'error');
-    return;
-  }
-  setStepState('lb', 'success');
-
-  setStepState('thumbnail', 'active');
   processedThumbBlob = await resizeImage(img, 600, 0.75);
-  if (!processedThumbBlob) {
-    setStepState('thumbnail', 'failed');
-    showToast('thumbnail compression failed', 'error');
+
+  if (!processedPhotoBlob || !processedThumbBlob || !processedRawBlob || !processedLbBlob) {
+    setInlineError('upload-photo-error', 'image compression failed');
+    processedPhotoBlob = null;
+    processedThumbBlob = null;
+    checkFormState();
     return;
   }
-  setStepState('thumbnail', 'success');
-  
+
+  setInlineError('upload-photo-error', '');
   checkFormState();
-  showToast('photo processed successfully', 'success');
 }
 
-function handleFileSelect(
-  file: File,
-  type: string,
-  previewContainer: HTMLElement | null,
-  previewEl: HTMLElement | HTMLImageElement | HTMLVideoElement | null
-) {
-  if (type === 'video') {
-    if (!file.type.startsWith('video/')) {
-      showToast('file is not a video', 'error');
-      return;
-    }
-    if (file.size > MAX_VIDEO_BYTES) {
-      showToast(`video exceeds ${MAX_VIDEO_BYTES / 1024 / 1024}mb limit`, 'error');
-      return;
-    }
-    selectedVideoFile = file;
-    clearActiveVideoObjectUrl();
-    activeVideoObjectUrl = URL.createObjectURL(file);
-    if (previewEl) (previewEl as any).src = activeVideoObjectUrl;
-    if (previewContainer) previewContainer.style.display = 'block';
-    processVideoPipeline(file, activeVideoObjectUrl);
-  } else if (type === 'poster') {
-    if (!file.type.startsWith('image/')) {
-      showToast('file is not an image', 'error');
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      showToast(`image exceeds ${MAX_IMAGE_BYTES / 1024 / 1024}mb limit`, 'error');
-      return;
-    }
-    selectedPosterFile = file;
-    const reader = new FileReader();
-    reader.onload = (e: ProgressEvent<FileReader>) => {
-      if (e.target && e.target.result) {
-        if (previewEl) (previewEl as any).src = e.target.result as string;
-        if (previewContainer) previewContainer.style.display = 'block';
-        processPosterPipeline(e.target.result as string);
-      }
-    };
-    reader.readAsDataURL(file);
-  } else {
-    if (!file.type.startsWith('image/')) {
-      showToast('file is not an image', 'error');
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      showToast(`image exceeds ${MAX_IMAGE_BYTES / 1024 / 1024}mb limit`, 'error');
-      return;
-    }
-    selectedFile = file;
-    const reader = new FileReader();
-    reader.onload = (e: ProgressEvent<FileReader>) => {
-      if (e.target && e.target.result) {
-        if (previewEl) (previewEl as any).src = e.target.result as string;
-        if (previewContainer) previewContainer.style.display = 'block';
-        processImagePipeline(e.target.result as string);
-      }
-    };
-    reader.readAsDataURL(file);
-  }
-}
-
-function setupDropzone(
-  zone: HTMLElement | null,
-  input: HTMLInputElement | null,
-  type: string,
-  previewContainer: HTMLElement | null,
-  previewEl: HTMLElement | HTMLImageElement | HTMLVideoElement | null,
-  removeBtn: HTMLElement | null
-) {
-  if (!zone) return;
-  if (input) zone.addEventListener('click', () => input.click());
-  
-  zone.addEventListener('dragover', (e: DragEvent) => {
-    e.preventDefault();
-    zone.classList.add('dragover');
-  });
-
-  zone.addEventListener('dragleave', () => {
-    zone.classList.remove('dragover');
-  });
-
-  zone.addEventListener('drop', (e: DragEvent) => {
-    e.preventDefault();
-    zone.classList.remove('dragover');
-    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFileSelect(e.dataTransfer.files[0], type, previewContainer, previewEl);
-    }
-  });
-
-  if (input) {
-    input.addEventListener('change', (e: Event) => {
-      const target = e.target as HTMLInputElement;
-      if (target && target.files && target.files[0]) {
-        handleFileSelect(target.files[0], type, previewContainer, previewEl);
-      }
+async function processVideoPipeline(videoFile: File, objectUrl: string) {
+  const videoEl = document.createElement('video');
+  videoEl.preload = 'metadata';
+  try {
+    await new Promise<void>((resolve, reject) => {
+      videoEl.onloadedmetadata = () => resolve();
+      videoEl.onerror = () => reject(new Error('video metadata failed'));
+      videoEl.src = objectUrl;
     });
+    if (videoEl.videoWidth && videoEl.videoHeight) {
+      computedAspectRatio = parseFloat((videoEl.videoWidth / videoEl.videoHeight).toFixed(4));
+    }
+    processedVideoBlob = videoFile;
+    setInlineError('upload-video-error', '');
+  } catch {
+    processedVideoBlob = null;
+    setInlineError('upload-video-error', 'unsupported or unreadable video file');
   }
-
-  if (removeBtn) {
-    removeBtn.addEventListener('click', (e: Event) => {
-      e.stopPropagation();
-      resetSpecificFile(type, input, previewContainer, previewEl);
-    });
-  }
+  checkFormState();
 }
 
-export function switchMode(mode: 'photo' | 'video' | string) {
-  if (currentMode === mode) return;
-  currentMode = mode as 'photo' | 'video';
+async function processPosterPipeline(imgSrc: string) {
+  const img = new Image();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('poster decode failed'));
+      img.src = imgSrc;
+    });
+    processedPosterBlob = await resizeImage(img, 1200, 0.8);
+    if (!processedPosterBlob) {
+      setInlineError('upload-poster-error', 'poster compression failed');
+    } else {
+      setInlineError('upload-poster-error', '');
+    }
+  } catch {
+    processedPosterBlob = null;
+    setInlineError('upload-poster-error', 'failed to decode poster image');
+  }
+  checkFormState();
+}
 
+export function initUploader(options: {
+  onUploadSuccess: () => void | Promise<void>;
+  onViewUploaded?: (type: 'photo' | 'video', id: string | number) => void;
+}) {
+  const openBtn = document.getElementById('btn-open-upload-modal');
+  const closeBtn = document.getElementById('btn-close-upload-modal');
+  const form = document.getElementById('cms-form') as HTMLFormElement | null;
   const tabPhotoBtn = document.getElementById('tab-photo');
   const tabVideoBtn = document.getElementById('tab-video');
   const dropZonePhoto = document.getElementById('drop-zone-photo');
   const dropZoneVideoGrid = document.getElementById('drop-zone-video-grid');
-  const photoOnlyElements = document.querySelectorAll('.photo-only');
-  const videoOnlyElements = document.querySelectorAll('.video-only');
-  const titleInput = document.getElementById('title') as HTMLInputElement | null;
-  
-  if (mode === 'photo') {
-    tabPhotoBtn?.classList.add('active');
-    tabVideoBtn?.classList.remove('active');
-    
-    if (dropZonePhoto) dropZonePhoto.style.display = 'flex';
-    if (dropZoneVideoGrid) dropZoneVideoGrid.style.display = 'none';
-    
-    photoOnlyElements.forEach(el => (el as HTMLElement).style.display = '');
-    videoOnlyElements.forEach(el => (el as HTMLElement).style.display = 'none');
-    
-    if (titleInput) {
-      titleInput.placeholder = 'untitled';
-      if (titleInput.previousElementSibling) {
-        (titleInput.previousElementSibling as HTMLElement).innerText = 'title';
-      }
-    }
-  } else {
-    tabVideoBtn?.classList.add('active');
-    tabPhotoBtn?.classList.remove('active');
-    
-    if (dropZonePhoto) dropZonePhoto.style.display = 'none';
-    if (dropZoneVideoGrid) dropZoneVideoGrid.style.display = 'grid';
-    
-    photoOnlyElements.forEach(el => (el as HTMLElement).style.display = 'none');
-    videoOnlyElements.forEach(el => (el as HTMLElement).style.display = '');
-    
-    if (titleInput) {
-      titleInput.placeholder = 'untitled';
-      if (titleInput.previousElementSibling) {
-        (titleInput.previousElementSibling as HTMLElement).innerText = 'title';
-      }
-    }
+
+  const catSwitch = document.getElementById('upload-cat-switch');
+  const catInput = document.getElementById('category') as HTMLInputElement | null;
+  const catPhLbl = document.getElementById('upload-cat-ph-lbl');
+  const catFiLbl = document.getElementById('upload-cat-fi-lbl');
+
+  const heroSwitch = document.getElementById('upload-hero-switch');
+  const heroInput = document.getElementById('hero-slide') as HTMLInputElement | null;
+
+  function syncSwitches(category: string, heroChecked: boolean) {
+    const isFi = category === 'figures';
+    if (catInput) catInput.value = isFi ? 'figures' : '';
+    setSwitchState(catSwitch, isFi);
+    catPhLbl?.classList.toggle('active', !isFi);
+    catFiLbl?.classList.toggle('active', isFi);
+
+    if (heroInput) heroInput.checked = heroChecked;
+    setSwitchState(heroSwitch, heroChecked);
   }
 
-  resetFileSelection();
-}
+  catSwitch?.addEventListener('click', () => {
+    const nextFi = catInput?.value !== 'figures';
+    syncSwitches(nextFi ? 'figures' : '', !!heroInput?.checked);
+  });
 
-export function initUploader(options: { onUploadSuccess: () => void }) {
-  const uploadModal = getDocEl('upload-modal-overlay');
-  const openUploadModalBtn = document.getElementById('btn-open-upload-modal');
-  const closeUploadModalBtn = document.getElementById('btn-close-upload-modal');
-  const form = document.getElementById('cms-form') as HTMLFormElement | null;
-  const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
-  const submitBtnText = document.getElementById('submit-btn-text');
+  heroSwitch?.addEventListener('click', () => {
+    syncSwitches(catInput?.value || '', !heroInput?.checked);
+  });
 
-  const tabPhotoBtn = document.getElementById('tab-photo');
-  const tabVideoBtn = document.getElementById('tab-video');
+  function switchMode(mode: 'photo' | 'video') {
+    currentMode = mode;
+    const isPhoto = mode === 'photo';
+    tabPhotoBtn?.classList.toggle('active', isPhoto);
+    tabPhotoBtn?.setAttribute('aria-pressed', isPhoto ? 'true' : 'false');
+    tabVideoBtn?.classList.toggle('active', !isPhoto);
+    tabVideoBtn?.setAttribute('aria-pressed', !isPhoto ? 'true' : 'false');
 
-  const dropZonePhoto = document.getElementById('drop-zone-photo');
-  const fileInputPhoto = document.getElementById('file-input-photo') as HTMLInputElement | null;
-  const previewContainerPhoto = document.getElementById('preview-container-photo');
-  const imgPreviewPhoto = document.getElementById('image-preview-photo') as HTMLImageElement | null;
-  const removeBtnPhoto = document.getElementById('remove-btn-photo');
+    if (dropZonePhoto) dropZonePhoto.hidden = !isPhoto;
+    if (dropZoneVideoGrid) dropZoneVideoGrid.hidden = isPhoto;
 
-  const dropZoneVideo = document.getElementById('drop-zone-video');
-  const fileInputVideo = document.getElementById('file-input-video') as HTMLInputElement | null;
-  const previewContainerVideo = document.getElementById('preview-container-video');
-  const videoPreview = document.getElementById('video-preview') as HTMLVideoElement | null;
-  const removeBtnVideo = document.getElementById('remove-btn-video');
-
-  const dropZonePoster = document.getElementById('drop-zone-poster');
-  const fileInputPoster = document.getElementById('file-input-poster') as HTMLInputElement | null;
-  const previewContainerPoster = document.getElementById('preview-container-poster');
-  const imgPreviewPoster = document.getElementById('image-preview-poster') as HTMLImageElement | null;
-  const removeBtnPoster = document.getElementById('remove-btn-poster');
-
-  // Expose handles on window for Playwright test compatibility
-  (window as any).dropZone = dropZonePhoto;
-  (window as any).fileInput = fileInputPhoto;
-  (window as any).previewContainer = previewContainerPhoto;
-  (window as any).imgPreview = imgPreviewPhoto;
-  (window as any).removeBtn = removeBtnPhoto;
-
-  // Dropzones setup
-  setupDropzone(dropZonePhoto, fileInputPhoto, 'photo', previewContainerPhoto, imgPreviewPhoto, removeBtnPhoto);
-  setupDropzone(dropZoneVideo, fileInputVideo, 'video', previewContainerVideo, videoPreview, removeBtnVideo);
-  setupDropzone(dropZonePoster, fileInputPoster, 'poster', previewContainerPoster, imgPreviewPoster, removeBtnPoster);
-
-  // Tab mode switches
-  if (tabPhotoBtn) tabPhotoBtn.addEventListener('click', () => switchMode('photo'));
-  if (tabVideoBtn) tabVideoBtn.addEventListener('click', () => switchMode('video'));
-
-  // Upload modal open/close
-  if (openUploadModalBtn) {
-    openUploadModalBtn.addEventListener('click', () => {
-      uploadModal.classList.add('open');
-      updateBodyScrollState();
+    document.querySelectorAll<HTMLElement>('.photo-only').forEach((el) => {
+      el.hidden = !isPhoto;
     });
-  }
-
-  if (closeUploadModalBtn) {
-    closeUploadModalBtn.addEventListener('click', () => {
-      uploadModal.classList.remove('open');
-      resetFileSelection();
-      form?.reset();
-      updateBodyScrollState();
+    document.querySelectorAll<HTMLElement>('.video-only').forEach((el) => {
+      el.hidden = isPhoto;
     });
+
+    checkFormState();
   }
 
-  // Submit creation action
-  if (form && submitBtn && submitBtnText) {
-    form.addEventListener('submit', async (e: Event) => {
+  function handleFile(file: File, kind: 'photo' | 'video' | 'poster') {
+    if (kind === 'video') {
+      if (!file.type.startsWith('video/')) {
+        setInlineError('upload-video-error', 'file must be mp4, webm, or mov');
+        return;
+      }
+      if (file.size > MAX_VIDEO_BYTES) {
+        setInlineError('upload-video-error', `video exceeds ${MAX_VIDEO_BYTES / 1024 / 1024}mb limit`);
+        return;
+      }
+      selectedVideoFile = file;
+      clearActiveVideoObjectUrl();
+      const url = URL.createObjectURL(file);
+      activeVideoObjectUrl = url;
+
+      const videoPreview = document.getElementById('video-preview') as HTMLVideoElement | null;
+      const nameEl = document.getElementById('upload-video-filename');
+      if (videoPreview) videoPreview.src = url;
+      if (nameEl) nameEl.textContent = file.name;
+
+      const emptyEl = document.getElementById('drop-empty-video');
+      const prevEl = document.getElementById('preview-container-video');
+      if (emptyEl) emptyEl.hidden = true;
+      if (prevEl) prevEl.hidden = false;
+      document.getElementById('drop-zone-video')?.classList.add('has-file');
+
+      processVideoPipeline(file, url);
+      return;
+    }
+
+    const isPhoto = kind === 'photo';
+    const errId = isPhoto ? 'upload-photo-error' : 'upload-poster-error';
+    if (!file.type.startsWith('image/')) {
+      setInlineError(errId, 'file must be jpeg, png, or webp');
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setInlineError(errId, `image exceeds ${MAX_IMAGE_BYTES / 1024 / 1024}mb limit`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const src = ev.target?.result as string;
+      if (!src) return;
+      if (isPhoto) {
+        selectedFile = file;
+        const imgEl = document.getElementById('image-preview-photo') as HTMLImageElement | null;
+        const nameEl = document.getElementById('upload-photo-filename');
+        if (imgEl) imgEl.src = src;
+        if (nameEl) nameEl.textContent = file.name;
+        const emptyEl = document.getElementById('drop-empty-photo');
+        const prevEl = document.getElementById('preview-container-photo');
+        if (emptyEl) emptyEl.hidden = true;
+        if (prevEl) prevEl.hidden = false;
+        dropZonePhoto?.classList.add('has-file');
+        processImagePipeline(src);
+      } else {
+        selectedPosterFile = file;
+        const imgEl = document.getElementById('image-preview-poster') as HTMLImageElement | null;
+        const nameEl = document.getElementById('upload-poster-filename');
+        if (imgEl) imgEl.src = src;
+        if (nameEl) nameEl.textContent = file.name;
+        const emptyEl = document.getElementById('drop-empty-poster');
+        const prevEl = document.getElementById('preview-container-poster');
+        if (emptyEl) emptyEl.hidden = true;
+        if (prevEl) prevEl.hidden = false;
+        document.getElementById('drop-zone-poster')?.classList.add('has-file');
+        processPosterPipeline(src);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function setupDropZone(zoneId: string, inputId: string, replaceBtnId: string, kind: 'photo' | 'video' | 'poster') {
+    const zone = document.getElementById(zoneId);
+    const input = document.getElementById(inputId) as HTMLInputElement | null;
+    const replaceBtn = document.getElementById(replaceBtnId);
+
+    zone?.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      input?.click();
+    });
+
+    replaceBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      input?.click();
+    });
+
+    zone?.addEventListener('dragover', (e: DragEvent) => {
       e.preventDefault();
-      
-      const photoBlob = processedPhotoBlob;
-      const thumbBlob = processedThumbBlob;
-      const rawBlob = processedRawBlob;
-      const lbBlob = processedLbBlob;
-      const videoBlob = processedVideoBlob;
-      const posterBlob = processedPosterBlob;
+      zone.classList.add('dragover');
+    });
 
-      if (currentMode === 'photo') {
-        if (!photoBlob || !thumbBlob) {
-          showToast('processing file...', 'error');
-          return;
-        }
-      } else {
-        if (!videoBlob || !posterBlob) {
-          showToast('processing files...', 'error');
-          return;
-        }
-      }
-      
-      submitBtn.disabled = true;
-      submitBtnText.innerText = 'cataloging...';
-      
+    zone?.addEventListener('dragleave', () => {
+      zone.classList.remove('dragover');
+    });
+
+    zone?.addEventListener('drop', (e: DragEvent) => {
+      e.preventDefault();
+      zone.classList.remove('dragover');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleFile(file, kind);
+    });
+
+    input?.addEventListener('change', () => {
+      const file = input.files?.[0];
+      if (file) handleFile(file, kind);
+    });
+  }
+
+  setupDropZone('drop-zone-photo', 'file-input-photo', 'remove-btn-photo', 'photo');
+  setupDropZone('drop-zone-video', 'file-input-video', 'remove-btn-video', 'video');
+  setupDropZone('drop-zone-poster', 'file-input-poster', 'remove-btn-poster', 'poster');
+
+  tabPhotoBtn?.addEventListener('click', () => switchMode('photo'));
+  tabVideoBtn?.addEventListener('click', () => switchMode('video'));
+
+  openBtn?.addEventListener('click', () => {
+    form?.reset();
+    resetFileSelection();
+    syncSwitches('', false);
+    switchMode('photo');
+    openDialog('upload-dialog');
+  });
+
+  closeBtn?.addEventListener('click', () => {
+    closeDialog('upload-dialog');
+    form?.reset();
+    resetFileSelection();
+  });
+
+  form?.addEventListener('submit', async (e: Event) => {
+    e.preventDefault();
+
+    if (currentMode === 'photo' && (!processedPhotoBlob || !processedThumbBlob)) return;
+    if (currentMode === 'video' && (!processedVideoBlob || !processedPosterBlob)) return;
+
+    const mode = currentMode;
+    const titleVal = ((document.getElementById('title') as HTMLInputElement | null)?.value || '').trim();
+    const displayTitle = titleVal || 'untitled';
+    const dateVal = (document.getElementById('date') as HTMLInputElement | null)?.value || '';
+    const locVal = (document.getElementById('location') as HTMLInputElement | null)?.value || '';
+    const descVal = (document.getElementById('desc') as HTMLTextAreaElement | null)?.value || '';
+    const catVal = catInput?.value || '';
+    const heroChecked = !!heroInput?.checked;
+    const musicVal = (document.getElementById('music') as HTMLInputElement | null)?.value || '';
+
+    const formData = new FormData();
+    formData.append('title', titleVal);
+    formData.append('date', dateVal);
+    formData.append('location', locVal);
+    formData.append('desc', plaintextToHtml(descVal));
+    formData.append('aspectRatio', String(computedAspectRatio));
+
+    if (mode === 'photo') {
+      if (processedPhotoBlob) formData.append('photo', processedPhotoBlob);
+      if (processedThumbBlob) formData.append('thumb', processedThumbBlob);
+      if (processedRawBlob) formData.append('raw', processedRawBlob, 'raw.webp');
+      if (processedLbBlob) formData.append('lb', processedLbBlob, 'lb.webp');
+      formData.append('category', catVal);
+      formData.append('heroSlide', String(heroChecked));
+    } else {
+      if (processedVideoBlob) formData.append('video', processedVideoBlob);
+      if (processedPosterBlob) formData.append('poster', processedPosterBlob);
+      formData.append('music', musicVal);
+    }
+
+    const toastKey = `upload-${Date.now()}`;
+    closeDialog('upload-dialog');
+    form.reset();
+    resetFileSelection();
+    syncSwitches('', false);
+
+    const runUpload = async () => {
       const token = getAdminToken();
-      const formData = new FormData();
-
-      const titleEl = document.getElementById('title') as HTMLInputElement | null;
-      const dateEl = document.getElementById('date') as HTMLInputElement | null;
-      const locEl = document.getElementById('location') as HTMLInputElement | null;
-      const descEl = document.getElementById('desc') as HTMLTextAreaElement | null;
-      const catEl = document.getElementById('category') as HTMLSelectElement | null;
-      const heroEl = document.getElementById('hero-slide') as HTMLInputElement | null;
-      const musicEl = document.getElementById('music') as HTMLInputElement | null;
-
-      formData.append('title', titleEl?.value || '');
-      formData.append('date', dateEl?.value || '');
-      formData.append('location', locEl?.value || '');
-      formData.append('desc', plaintextToHtml(descEl?.value || ''));
-      formData.append('aspectRatio', String(computedAspectRatio));
-
-      if (currentMode === 'photo') {
-        if (photoBlob) formData.append('photo', photoBlob);
-        if (thumbBlob) formData.append('thumb', thumbBlob);
-        if (rawBlob) {
-          formData.append('raw', rawBlob, 'raw.webp');
-        }
-        if (lbBlob) {
-          formData.append('lb', lbBlob, 'lb.webp');
-        }
-        formData.append('category', catEl?.value || '');
-        formData.append('heroSlide', String(!!heroEl?.checked));
-      } else {
-        if (videoBlob) formData.append('video', videoBlob);
-        if (posterBlob) formData.append('poster', posterBlob);
-        formData.append('music', musicEl?.value || '');
-      }
+      toast({
+        key: toastKey,
+        type: 'progress',
+        title: 'uploading',
+        name: displayTitle,
+        pct: 0
+      });
 
       try {
-        const res = await uploadArchiveItem(currentMode, formData, token);
-        
+        const res = await uploadArchiveItem(mode, formData, token, (pct) => {
+          toast({
+            key: toastKey,
+            type: 'progress',
+            title: 'uploading',
+            name: displayTitle,
+            pct
+          });
+        });
+
         if (handleUnauthorized(res)) return;
 
-        const data = await res.json();
-        if (res.ok && data.success) {
-          const titleVal = (titleEl?.value || '').trim();
-          if (!titleVal) {
-            showToast('saved as draft', 'success');
-          } else {
-            showToast('archived successfully', 'success');
-          }
-          form.reset();
-          resetFileSelection();
-          uploadModal.classList.remove('open');
-          updateBodyScrollState();
-          options.onUploadSuccess();
+        if (res.ok && res.data?.success) {
+          await options.onUploadSuccess();
+          const uploadedId = res.data.id ?? res.data.photo?.id ?? res.data.video?.id;
+          toast({
+            key: toastKey,
+            type: 'success',
+            title: 'uploaded',
+            name: displayTitle,
+            message: ' is in your archive',
+            action: uploadedId !== undefined && options.onViewUploaded
+              ? { label: 'view', onClick: () => options.onViewUploaded!(mode, uploadedId) }
+              : undefined
+          });
         } else {
-          showToast(data.error || 'upload failed', 'error');
+          toast({
+            key: toastKey,
+            type: 'error',
+            title: 'upload failed',
+            message: res.data?.error || 'the connection dropped before it finished',
+            action: { label: 'retry', onClick: runUpload }
+          });
         }
-      } catch (err) {
-        showToast('server connection failed', 'error');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtnText.innerText = 'upload';
+      } catch {
+        toast({
+          key: toastKey,
+          type: 'error',
+          title: 'upload failed',
+          message: 'the connection dropped before it finished',
+          action: { label: 'retry', onClick: runUpload }
+        });
       }
-    });
-  }
+    };
+
+    runUpload();
+  });
 }

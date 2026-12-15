@@ -6,80 +6,41 @@ export function getDocEl<T extends HTMLElement = HTMLElement>(id: string): T {
   return el as T;
 }
 
-export function showToast(text: string, type: 'success' | 'error' | string = 'success') {
-  const toast = document.getElementById('toast');
-  if (!toast) return;
-  toast.innerText = text;
-  toast.className = `toast show toast-${type}`;
-  setTimeout(() => {
-    toast.classList.remove('show');
-  }, 4000);
+export function openDialog(id: string) {
+  const dialog = document.getElementById(id) as HTMLDialogElement | null;
+  if (dialog && !dialog.open) {
+    dialog.showModal();
+  }
 }
 
-function preventDefaultScroll(e: any) {
-  if (e.target && typeof e.target.closest === 'function') {
-    const textarea = e.target.closest('textarea');
-    if (textarea) {
-      const scrollTop = textarea.scrollTop;
-      const scrollHeight = textarea.scrollHeight;
-      const clientHeight = textarea.clientHeight;
-      const delta = e.deltaY || -e.detail || e.wheelDelta;
-      
-      if (delta < 0 && scrollTop <= 0) {
-        if (e.cancelable) e.preventDefault();
-      } else if (delta > 0 && scrollTop + clientHeight >= scrollHeight) {
-        if (e.cancelable) e.preventDefault();
+export function closeDialog(id: string) {
+  const dialog = document.getElementById(id) as HTMLDialogElement | null;
+  if (dialog && dialog.open) {
+    dialog.returnValue = '';
+    dialog.close();
+  }
+}
+
+export function installDialogLightDismissFallback() {
+  if ('closedBy' in HTMLDialogElement.prototype) return;
+  const outside = (e: PointerEvent, dialog: HTMLDialogElement) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  document.querySelectorAll<HTMLDialogElement>('dialog[closedby="any"]').forEach((dialog) => {
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => {
+      pressedOutside = outside(e, dialog);
+    });
+    dialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && outside(e, dialog)) {
+        dialog.close();
       }
-      return;
-    }
-
-    const modalBody = e.target.closest('.modal-body');
-    if (modalBody) {
-      const isScrollable = modalBody.scrollHeight > modalBody.clientHeight;
-      if (isScrollable) {
-        const scrollTop = modalBody.scrollTop;
-        const scrollHeight = modalBody.scrollHeight;
-        const clientHeight = modalBody.clientHeight;
-        const delta = e.deltaY || -e.detail || e.wheelDelta;
-        
-        if (delta < 0 && scrollTop <= 0) {
-          if (e.cancelable) e.preventDefault();
-        } else if (delta > 0 && scrollTop + clientHeight >= scrollHeight) {
-          if (e.cancelable) e.preventDefault();
-        }
-        return;
-      }
-    }
-  }
-  if (e.cancelable) e.preventDefault();
+    });
+  });
 }
 
-function preventDefaultKeys(e: any) {
-  const keys = ['Space', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'End', 'Home'];
-  if (keys.includes(e.code)) {
-    if (e.target && typeof e.target.closest === 'function') {
-      const modalBody = e.target.closest('.modal-body');
-      if (modalBody) return;
-    }
-    e.preventDefault();
-  }
-}
-
-export function updateBodyScrollState() {
-  const openModals = document.querySelectorAll('.modal-overlay.open');
-  if (openModals.length > 0) {
-    document.body.classList.add('modal-open');
-    document.documentElement.classList.add('modal-open');
-    
-    window.addEventListener('wheel', preventDefaultScroll, { passive: false });
-    window.addEventListener('touchmove', preventDefaultScroll, { passive: false });
-    window.addEventListener('keydown', preventDefaultKeys, { passive: false });
-  } else {
-    document.body.classList.remove('modal-open');
-    document.documentElement.classList.remove('modal-open');
-    
-    window.removeEventListener('wheel', preventDefaultScroll);
-    window.removeEventListener('touchmove', preventDefaultScroll);
-    window.removeEventListener('keydown', preventDefaultKeys);
-  }
+export function setSwitchState(btn: HTMLElement | null, checked: boolean) {
+  if (!btn) return;
+  btn.setAttribute('aria-checked', checked ? 'true' : 'false');
 }

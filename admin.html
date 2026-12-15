@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" style="background: #0d0c0c; color-scheme: dark;">
+<html lang="en">
 <head>
   <script>
     (function () {
@@ -11,489 +11,381 @@
   </script>
 
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="noindex, nofollow">
   <title>vanpics: darkroom</title>
-  
-  <!-- favicon -->
+
   <link rel="icon" type="image/svg+xml" href="icons/aperture-red.svg">
   <link rel="apple-touch-icon" href="icons/aperture-red.svg">
   <link rel="preload" href="/fonts/cormorant-garamond-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/cormorant-garamond-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/dm-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/dm-mono-300.woff2" as="font" type="font/woff2" crossorigin>
-  
-  <!-- Premium Modular Stylesheets -->
-  <link rel="stylesheet" href="./css/admin.css">
-  
-  <!-- Modern Modular Admin Dashboard Core Logic -->
+
+  <link rel="stylesheet" href="./css/admin-redesign.css">
   <script type="module" src="./js/admin.ts"></script>
 </head>
-<body style="visibility: hidden; background: #0d0c0c; color-scheme: dark;">
-
-  <header>
-    <div class="logo-area">
-      <h1>vanpics</h1>
-      <p>darkroom</p>
-    </div>
-    
-    <div class="auth-container header-auth-row">
-      <button type="button" class="btn-utilities" id="btn-open-utilities-modal">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="header-btn-icon"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-        <span>utilities</span>
-      </button>
-
-      <button type="button" class="btn-logout" id="btn-logout">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="header-btn-icon"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        <span>log out</span>
-      </button>
-
-      <!-- Legacy hidden auth elements for Playwright testing & script dependencies -->
-      <div class="hidden-auth-wrapper">
-        <div class="auth-input-wrapper">
-          <div class="auth-status-icon" id="auth-status" title="Token status: Unverified">
-            <svg class="lock-icon" id="lock-secured" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
-            <svg class="lock-icon text-warning" id="lock-unverified" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <div class="spinner" id="auth-spinner" style="display:none;"></div>
-          </div>
-          <input type="password" id="secret-token" class="secret-input tiny-secret-token" placeholder="secret token" autocomplete="new-password">
-          <button type="button" class="btn-toggle-password" id="toggle-password-btn" title="Toggle token visibility">
-            <svg id="eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            <svg id="eye-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="eye-hide-svg"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-          </button>
-        </div>
-        <label class="remember-checkbox-wrapper">
-          <input type="checkbox" id="remember-token">
-          <span>remember token</span>
-        </label>
+<body style="visibility: hidden;">
+  <div class="admin-shell">
+    <header class="admin-header">
+      <div class="brand-lockup">
+        <span class="brand-wordmark">vanpics&nbsp;<i>darkroom</i></span>
       </div>
-    </div>
-  </header>
 
-  <main>
-    <!-- Google Drive dashboard control panel -->
-    <div class="control-panel">
-      <div class="search-filter-group">
-        <div class="search-wrapper">
-          <svg class="search-icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-          <input type="text" id="dashboard-search" placeholder="search archives">
-          <button id="btn-clear-filters-mobile" class="btn-clear-filters-mobile" title="Reset all filters">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-          </button>
-        </div>
-        
-        <div class="dropdowns-group">
-          <!-- Filter by Type -->
-          <div class="select-wrapper select-wrapper-custom">
-            <select id="filter-type" class="filter-select filter-select-custom">
-              <option value="all">type: all</option>
-              <option value="photo">type: photos</option>
-              <option value="video">type: videos</option>
-              <option value="figures">type: figures</option>
-              <option value="draft">type: drafts</option>
-            </select>
-            <svg class="select-arrow select-arrow-custom" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
-          </div>
-
-          <!-- Sort by -->
-          <div class="select-wrapper select-wrapper-custom">
-            <select id="filter-sort" class="filter-select filter-select-sort">
-              <option value="date-desc">sort: newest</option>
-              <option value="date-asc">sort: oldest</option>
-              <option value="last-modified">sort: last modified</option>
-              <option value="name-asc">sort: alphabetical (a-z)</option>
-              <option value="name-desc">sort: alphabetical (z-a)</option>
-            </select>
-            <svg class="select-arrow select-arrow-custom" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
-          </div>
-
-          <!-- Group by -->
-          <div class="select-wrapper select-wrapper-custom">
-            <select id="filter-group" class="filter-select filter-select-custom">
-              <option value="none">group: none</option>
-              <option value="year">group: year</option>
-              <option value="type">group: media type</option>
-              <option value="carousel">group: carousel</option>
-            </select>
-            <svg class="select-arrow select-arrow-custom" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
-          </div>
-
-          <!-- Clear Filters (Desktop Only) -->
-          <button id="btn-clear-filters" class="btn-clear-filters" title="Reset all filters">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.45rem; opacity: 0.7;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            clear
-          </button>
-        </div>
-      </div>
-      
-      <div style="display: flex; gap: 0.75rem; align-items: center;">
-        <button class="btn-create-trigger" id="btn-open-upload-modal">
-          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 4v16m-8-8h16"/></svg>
+      <div class="header-actions">
+        <button type="button" class="btn-add-media" id="btn-open-upload-modal">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           <span>add media</span>
         </button>
+        <button type="button" class="btn-ghost" id="btn-open-utilities-modal">utilities</button>
+        <button type="button" class="btn-ghost" id="btn-logout">log out</button>
+      </div>
+    </header>
+
+    <div class="toolbar" id="admin-toolbar">
+      <label class="search-field">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="dashboard-search" aria-label="search archives" placeholder="search archives" autocomplete="off" spellcheck="false">
+      </label>
+
+      <div class="toolbar-controls">
+        <div class="select-pill">
+          <label for="filter-type" class="select-prefix">type:</label>
+          <select id="filter-type" class="filter-native-select" aria-label="filter by type">
+            <option value="all">all</option>
+            <option value="photo">photos</option>
+            <option value="video">videos</option>
+            <option value="figures">figures</option>
+            <option value="draft">drafts</option>
+          </select>
+          <svg class="select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+
+        <div class="select-pill">
+          <label for="filter-sort" class="select-prefix">sort:</label>
+          <select id="filter-sort" class="filter-native-select" aria-label="sort archives">
+            <option value="date-desc">newest</option>
+            <option value="date-asc">oldest</option>
+            <option value="last-modified">last modified</option>
+            <option value="name-asc">alphabetical (a-z)</option>
+            <option value="name-desc">alphabetical (z-a)</option>
+          </select>
+          <svg class="select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+
+        <div class="select-pill">
+          <label for="filter-group" class="select-prefix">group:</label>
+          <select id="filter-group" class="filter-native-select" aria-label="group archives">
+            <option value="none">none</option>
+            <option value="year">year</option>
+            <option value="type">media type</option>
+            <option value="carousel">carousel</option>
+          </select>
+          <svg class="select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+
+        <div class="view-toggle" role="group" aria-label="view mode">
+          <button type="button" class="seg-btn active" id="view-grid-btn" aria-pressed="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            grid
+          </button>
+          <button type="button" class="seg-btn" id="view-list-btn" aria-pressed="false">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            list
+          </button>
+        </div>
+
+        <button type="button" class="btn-ghost btn-clear-filters" id="btn-clear-filters">clear</button>
       </div>
     </div>
 
-    <!-- Main visual directory cards grid -->
-    <div class="asset-grid" id="items-container">
-      <p style="grid-column: 1 / -1; text-align: center; padding: 4rem 2rem; color: var(--text-muted); font-family: 'DM Mono', monospace; font-size: 0.72rem; text-transform: lowercase; letter-spacing: 0.05em;">loading active archives...</p>
+    <main id="items-container" class="catalog-root">
+      <p class="catalog-status-msg">loading active archives...</p>
+    </main>
+  </div>
+
+  <!-- ADD MEDIA DIALOG -->
+  <dialog id="upload-dialog" class="dm-dialog dm-dialog--wide" closedby="any" aria-labelledby="upload-dialog-title">
+    <div class="dm-dialog-header">
+      <h1 id="upload-dialog-title" class="dm-dialog-title">catalog new media</h1>
     </div>
-  </main>
 
-  <!-- Gorgeous CREATE/UPLOAD Modal overlay -->
-  <div class="modal-overlay" id="upload-modal-overlay">
-    <div class="modal-container modal-container-upload">
-      <div class="modal-header">
-        <h2 class="modal-title">
-          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 4v16m-8-8h16"/></svg>
-          catalog new media
-        </h2>
-        <button class="btn-close-modal" id="btn-close-upload-modal" aria-label="Close modal">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="display-block"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-        </button>
-      </div>
-      <div class="modal-wrapper modal-wrapper-scroll">
-        <div class="modal-body" style="padding: 0; overflow: hidden; display: flex; height: 82vh;">
-        <form id="cms-form" class="edit-cms-form">
-          <!-- LEFT SIDE: Upload Options & Dropzones -->
-          <div class="edit-media-sidebar" style="background: rgba(10, 9, 9, 0.4); padding: 1.25rem 1rem 1.25rem 1.85rem; display: flex; flex-direction: column; gap: 0; height: 100%; box-sizing: border-box; overflow: hidden; min-height: 0;">
+    <form id="cms-form" class="dm-dialog-form" novalidate>
+      <div class="dm-dialog-columns">
+        <div class="dm-media-col">
+          <div class="mode-switch" role="group" aria-label="media type">
+            <button type="button" class="mode-seg active" id="tab-photo" aria-pressed="true">photo</button>
+            <button type="button" class="mode-seg" id="tab-video" aria-pressed="false">video</button>
+          </div>
 
-            <!-- Upload options label + tabs + dropzone: takes all remaining space -->
-            <div style="width: 100%; display: flex; flex-direction: column; gap: 0.4rem; flex: 1; min-height: 0; padding-bottom: 1rem;">
-              <span style="font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.12em; flex-shrink: 0;">upload options</span>
-              
-              <!-- Segmented Tab switcher for Photo vs Video Upload Mode -->
-              <div class="tabs-container" style="margin-bottom: 0.25rem; flex-shrink: 0;">
-                <button type="button" class="tab-btn active" id="tab-photo" data-mode="photo">
-                  <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.9 2.9m-18 8.75h18a2.25 2.25 0 002.25-2.25V5.25A2.25 2.25 0 0022 3H2.25A2.25 2.25 0 000 5.25v16.5A2.25 2.25 0 002.25 24zm10.5-11.25h.008v.008h-.008v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/></svg>
-                  photo
-                </button>
-                <button type="button" class="tab-btn" id="tab-video" data-mode="video">
-                  <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><path stroke-linecap="round" stroke-linejoin="round" d="M6 20.25h12A2.25 2.25 0 0020.25 18V6A2.25 2.25 0 0018 3.75H6A2.25 2.25 0 003.75 6v12A2.25 2.25 0 006 20.25z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z"/></svg>
-                  video
-                </button>
-              </div>
-              
-              <!-- Drag/Drop Media Container Wrapper -->
-              <div class="drop-zones-wrapper" style="width: 100%; flex: 1; display: flex; flex-direction: column; min-height: 0; margin-bottom: 0;">
-                <!-- Photo Mode Dropzone -->
-                <div class="drop-zone" id="drop-zone-photo" style="flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0;">
-                  <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.9 2.9m-18 8.75h18a2.25 2.25 0 002.25-2.25V5.25A2.25 2.25 0 0022 3H2.25A2.25 2.25 0 000 5.25v16.5A2.25 2.25 0 002.25 24zm10.5-11.25h.008v.008h-.008v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
-                  </svg>
-                  <p>drag raw photo here or click to browse</p>
-                  <span>supports jpeg, png, webp</span>
-                  <input type="file" id="file-input-photo" accept="image/*">
-                  
-                  <div class="preview-container" id="preview-container-photo">
-                    <img id="image-preview-photo" class="preview-image" src="" alt="preview" style="width: 100%; height: 100%; object-fit: contain;">
-                    <button class="remove-file" id="remove-btn-photo" type="button">&times;</button>
-                  </div>
-                </div>
-
-                <!-- Video Mode Dual Dropzone Grid -->
-                <div class="drop-zone-grid" id="drop-zone-video-grid" style="display: none; flex: 1; grid-template-columns: 1fr 1fr; gap: 0.6rem; min-height: 0;">
-                  <!-- Video File Drop Zone -->
-                  <div class="drop-zone" id="drop-zone-video" style="height: 100%; display: flex; flex-direction: column; justify-content: center; min-height: 0;">
-                    <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 20.25h12A2.25 2.25 0 0020.25 18V6A2.25 2.25 0 0018 3.75H6A2.25 2.25 0 003.75 6v12A2.25 2.25 0 006 20.25z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z"/>
-                    </svg>
-                    <p>drag raw mp4/webm file here</p>
-                    <span>supports mp4, webm, mov</span>
-                    <input type="file" id="file-input-video" accept="video/mp4,video/webm,video/quicktime">
-                    
-                    <div class="preview-container" id="preview-container-video">
-                      <video id="video-preview" class="preview-image" muted loop playsinline style="width: 100%; height: 100%; object-fit: contain;"></video>
-                      <button class="remove-file" id="remove-btn-video" type="button">&times;</button>
-                    </div>
-                  </div>
-
-                  <!-- Video Poster Drop Zone -->
-                  <div class="drop-zone" id="drop-zone-poster" style="height: 100%; display: flex; flex-direction: column; justify-content: center; min-height: 0;">
-                    <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.9 2.9m-18 8.75h18a2.25 2.25 0 002.25-2.25V5.25A2.25 2.25 0 0022 3H2.25A2.25 2.25 0 000 5.25v16.5A2.25 2.25 0 002.25 24zm10.5-11.25h.008v.008h-.008v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
-                    </svg>
-                    <p>drag poster image here</p>
-                    <span>supports jpeg, png, webp</span>
-                    <input type="file" id="file-input-poster" accept="image/*">
-                    
-                    <div class="preview-container" id="preview-container-poster">
-                      <img id="image-preview-poster" class="preview-image" src="" alt="preview" style="width: 100%; height: 100%; object-fit: contain;">
-                      <button class="remove-file" id="remove-btn-poster" type="button">&times;</button>
-                    </div>
-                  </div>
-                </div>
+          <div class="upload-stage" id="drop-zone-photo">
+            <input type="file" id="file-input-photo" accept="image/*" class="sr-file-input">
+            <div class="drop-empty" id="drop-empty-photo">
+              <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.9 2.9m-18 8.75h18a2.25 2.25 0 002.25-2.25V5.25A2.25 2.25 0 0020.25 3H3.75A2.25 2.25 0 001.5 5.25v13.5A2.25 2.25 0 003.75 21z"/></svg>
+              <span>drag photo here or click to browse</span>
+              <span class="hint">supports jpeg, png, webp</span>
+            </div>
+            <div class="preview-stage" id="preview-container-photo" hidden>
+              <img id="image-preview-photo" src="" alt="photo preview">
+              <div class="preview-pill">
+                <span class="preview-pill-name"><span id="upload-photo-filename"></span> <span class="hint">ready</span></span>
+                <button type="button" class="btn-ghost btn-pill-replace" id="remove-btn-photo">replace</button>
               </div>
             </div>
-            
-            <!-- Pipeline log: fixed at bottom, always visible -->
-            <div style="width: 100%; display: flex; flex-direction: column; gap: 0.4rem; flex-shrink: 0;">
-              <span style="font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.12em;">pipeline log</span>
-              <div class="pipeline-status" id="pipeline-status" style="width: 100%; font-size: 0.65rem; height: 100px; overflow-y: auto; background: rgba(0, 0, 0, 0.5); padding: 0.75rem; border-radius: var(--radius); border: 1px solid var(--border); box-sizing: border-box;">
-                <div style="color: var(--text-muted); font-family: 'DM Mono', monospace; font-size: 0.62rem; text-align: center; padding-top: 1.25rem;">awaiting file upload...</div>
+            <p class="inline-field-error" id="upload-photo-error" role="alert"></p>
+          </div>
+
+          <div class="upload-video-stack" id="drop-zone-video-grid" hidden>
+            <div class="upload-stage upload-stage--compact" id="drop-zone-video">
+              <input type="file" id="file-input-video" accept="video/mp4,video/webm,video/quicktime" class="sr-file-input">
+              <div class="drop-empty" id="drop-empty-video">
+                <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z"/></svg>
+                <span>drag mp4 / webm / mov</span>
               </div>
+              <div class="preview-stage" id="preview-container-video" hidden>
+                <video id="video-preview" muted loop playsinline></video>
+                <div class="video-center-play" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="#e9e5dc"><path d="M8 5v14l11-7z"/></svg>
+                </div>
+                <div class="preview-pill">
+                  <span class="preview-pill-name"><span id="upload-video-filename"></span> <span class="hint">video</span></span>
+                  <button type="button" class="btn-ghost btn-pill-replace" id="remove-btn-video">replace</button>
+                </div>
+              </div>
+              <p class="inline-field-error" id="upload-video-error" role="alert"></p>
+            </div>
+
+            <div class="upload-stage upload-stage--poster" id="drop-zone-poster">
+              <input type="file" id="file-input-poster" accept="image/*" class="sr-file-input">
+              <div class="drop-empty" id="drop-empty-poster">
+                <span>drag poster image (optional)</span>
+              </div>
+              <div class="preview-stage" id="preview-container-poster" hidden>
+                <img id="image-preview-poster" src="" alt="poster preview">
+                <div class="preview-pill">
+                  <span class="preview-pill-name"><span id="upload-poster-filename"></span> <span class="hint">poster</span></span>
+                  <button type="button" class="btn-ghost btn-pill-replace" id="remove-btn-poster">replace</button>
+                </div>
+              </div>
+              <p class="inline-field-error" id="upload-poster-error" role="alert"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="dm-fields-col">
+          <div class="dm-field dm-field--full">
+            <label class="dm-label" for="title">title</label>
+            <input class="dm-input" type="text" id="title" placeholder="untitled">
+          </div>
+
+          <div class="dm-field">
+            <label class="dm-label" for="date">capture date</label>
+            <input class="dm-input" type="text" id="date" placeholder="mm / dd / yyyy">
+          </div>
+
+          <div class="dm-field">
+            <label class="dm-label" for="location">location</label>
+            <input class="dm-input" type="text" id="location" placeholder="where was this">
+          </div>
+
+          <div class="dm-field dm-field--full photo-only">
+            <div class="switch-row">
+              <span id="upload-cat-label">category</span>
+              <div class="cat-switch-group">
+                <span class="cat-opt active" id="upload-cat-ph-lbl">photographs</span>
+                <button type="button" role="switch" aria-checked="false" aria-labelledby="upload-cat-label" class="dm-switch" id="upload-cat-switch">
+                  <span class="dm-switch-thumb"></span>
+                </button>
+                <span class="cat-opt" id="upload-cat-fi-lbl">figures</span>
+              </div>
+              <input type="hidden" id="category" value="">
             </div>
           </div>
 
-          <!-- RIGHT SIDE: Metadata Form -->
-          <div class="edit-metadata-form" style="padding: 1.25rem 1.85rem 1.25rem 1rem; display: flex; flex-direction: column; gap: 1rem; overflow: hidden;">
-            <div class="form-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; flex: 1; overflow-y: auto; align-content: start;">
-              <div class="field-group" style="grid-column: span 2;">
-                <label for="title">title</label>
-                <input type="text" id="title" placeholder="untitled">
-              </div>
-              
-              <div class="field-group">
-                <label for="date">capture date</label>
-                <input type="text" id="date">
-              </div>
-              
-              <div class="field-group">
-                <label for="location">location</label>
-                <input type="text" id="location">
-              </div>
-              
-              <!-- Photo Mode Only: Category select -->
-              <div class="field-group photo-only">
-                <label for="category">category</label>
-                <div class="form-select-wrapper">
-                  <select id="category" class="form-select">
-                    <option value="">photographs</option>
-                    <option value="figures">figures</option>
-                  </select>
-                  <svg class="form-select-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
-                </div>
-              </div>
+          <div class="dm-field dm-field--full video-only" hidden>
+            <label class="dm-label" for="music">soundtrack / music info</label>
+            <input class="dm-input" type="text" id="music" placeholder="track, artist">
+          </div>
 
-              <!-- Video Mode Only: Soundtrack name -->
-              <div class="field-group video-only" style="display: none;">
-                <label for="music">soundtrack / music info</label>
-                <input type="text" id="music">
-              </div>
+          <div class="dm-field dm-field--full">
+            <label class="dm-label" for="desc">description</label>
+            <textarea class="dm-input dm-textarea" id="desc" rows="5" placeholder="describe the context or story..."></textarea>
+          </div>
 
-              <div class="field-group full-width" style="grid-column: span 2;">
-                <label for="desc">description</label>
-                <textarea id="desc" rows="8" placeholder="describe the context or story..." style="resize: none; height: 150px;"></textarea>
-              </div>
+          <div class="dm-field dm-field--full photo-only">
+            <div class="switch-row">
+              <span id="upload-carousel-label">show in carousel</span>
+              <button type="button" role="switch" aria-checked="false" aria-labelledby="upload-carousel-label" class="dm-switch dm-switch--accent" id="upload-hero-switch">
+                <span class="dm-switch-thumb"></span>
+              </button>
+              <input type="checkbox" id="hero-slide" class="sr-only">
             </div>
+          </div>
+        </div>
+      </div>
 
-            <!-- Photo Mode Only: Hero Carousel Toggle -->
-            <div class="field-group full-width photo-only" id="create-carousel-toggle-wrapper" style="flex-shrink: 0; margin-top: 0.5rem;">
-              <div class="toggle-wrapper" style="display: flex; justify-content: space-between; align-items: center; background: rgba(22, 21, 21, 0.4); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.65rem 0.85rem;">
-                <span>show in carousel</span>
-                <label class="switch">
-                  <input type="checkbox" id="hero-slide">
-                  <span class="slider"></span>
-                </label>
-              </div>
-            </div>
+      <div class="dm-dialog-footer">
+        <span class="hint" id="upload-status-hint">no file selected</span>
+        <div class="dm-footer-actions">
+          <button type="button" class="btn-ghost" id="btn-close-upload-modal">cancel</button>
+          <button type="submit" class="btn-primary" id="submit-btn" disabled>
+            <span id="submit-btn-text">upload</span>
+          </button>
+        </div>
+      </div>
+    </form>
+  </dialog>
 
-            <button type="submit" class="btn" id="submit-btn" disabled style="width: 100%; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
-              <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-              <span id="submit-btn-text">upload</span>
+  <!-- EDIT ASSET DIALOG -->
+  <dialog id="edit-dialog" class="dm-dialog dm-dialog--wide" closedby="any" aria-labelledby="edit-dialog-title">
+    <div class="dm-dialog-header">
+      <h1 id="edit-dialog-title" class="dm-dialog-title">edit asset details</h1>
+    </div>
+
+    <form id="edit-cms-form" class="dm-dialog-form" novalidate>
+      <div class="dm-dialog-columns">
+        <div class="dm-media-col">
+          <div class="edit-preview-frame">
+            <img id="edit-media-preview-img" src="" alt="asset preview">
+            <video id="edit-media-preview-video" controls playsinline muted hidden></video>
+
+            <button type="button" class="edit-nav-arrow edit-nav-arrow--prev" id="btn-edit-prev" aria-label="previous media">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
             </button>
+            <button type="button" class="edit-nav-arrow edit-nav-arrow--next" id="btn-edit-next" aria-label="next media">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+
+            <div class="edit-replace-wrap edit-photo-only">
+              <button type="button" class="btn-ghost btn-replace-overlay" id="edit-replace-trigger">replace image</button>
+              <input type="file" id="edit-photo-file-input" accept="image/*" class="sr-file-input">
+            </div>
           </div>
-        </form>
+          <span class="hint" id="edit-aspect-hint">aspect ratio —, set automatically</span>
+          <input type="hidden" id="edit-aspect-ratio">
+          <p class="inline-field-error" id="edit-replace-error" role="alert"></p>
+        </div>
+
+        <div class="dm-fields-col">
+          <div class="dm-field dm-field--full">
+            <label class="dm-label" for="edit-title">title</label>
+            <input class="dm-input" type="text" id="edit-title" placeholder="untitled">
+          </div>
+
+          <div class="dm-field">
+            <label class="dm-label" for="edit-date">capture date</label>
+            <input class="dm-input" type="text" id="edit-date">
+          </div>
+
+          <div class="dm-field">
+            <label class="dm-label" for="edit-location">location</label>
+            <input class="dm-input" type="text" id="edit-location">
+          </div>
+
+          <div class="dm-field dm-field--full edit-photo-only">
+            <div class="switch-row">
+              <span id="edit-cat-label">category</span>
+              <div class="cat-switch-group">
+                <span class="cat-opt active" id="edit-cat-ph-lbl">photographs</span>
+                <button type="button" role="switch" aria-checked="false" aria-labelledby="edit-cat-label" class="dm-switch" id="edit-cat-switch">
+                  <span class="dm-switch-thumb"></span>
+                </button>
+                <span class="cat-opt" id="edit-cat-fi-lbl">figures</span>
+              </div>
+              <input type="hidden" id="edit-category" value="">
+            </div>
+          </div>
+
+          <div class="dm-field dm-field--full edit-video-only" hidden>
+            <label class="dm-label" for="edit-music">soundtrack / music info</label>
+            <input class="dm-input" type="text" id="edit-music">
+          </div>
+
+          <div class="dm-field dm-field--full">
+            <label class="dm-label" for="edit-desc">description</label>
+            <textarea class="dm-input dm-textarea" id="edit-desc" rows="8" placeholder="describe the context or story..."></textarea>
+          </div>
+
+          <div class="dm-field dm-field--full edit-photo-only">
+            <div class="switch-row">
+              <span id="edit-carousel-label">show in carousel</span>
+              <button type="button" role="switch" aria-checked="false" aria-labelledby="edit-carousel-label" class="dm-switch dm-switch--accent" id="edit-hero-switch">
+                <span class="dm-switch-thumb"></span>
+              </button>
+              <input type="checkbox" id="edit-hero-slide" class="sr-only">
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  </div>
 
-  <!-- Gorgeous SYSTEM UTILITIES Modal overlay -->
-  <div class="modal-overlay" id="utilities-modal-overlay">
-    <div class="modal-container modal-container-utilities">
-      <div class="modal-header">
-        <h2 class="modal-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="header-btn-icon"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-          system utilities
-        </h2>
-        <button class="btn-close-modal" id="btn-close-utilities-modal" aria-label="Close modal">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="display-block"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      <div class="dm-dialog-footer">
+        <button type="button" class="btn-danger-text" id="edit-delete-btn">delete</button>
+        <div class="dm-footer-actions">
+          <span class="hint" id="edit-dirty-hint">no changes yet</span>
+          <button type="button" class="btn-ghost" id="edit-cancel-btn">cancel</button>
+          <button type="submit" class="btn-primary" id="edit-submit-btn" disabled>save changes</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DELETE CONFIRMATION DIALOG -->
+  <dialog id="confirm-dialog" class="dm-dialog dm-dialog--compact" closedby="any" aria-labelledby="confirm-dialog-title">
+    <div class="dm-dialog-header">
+      <h1 id="confirm-dialog-title" class="dm-dialog-title">delete this media?</h1>
+    </div>
+
+    <div class="confirm-body">
+      <div class="confirm-preview-card">
+        <img id="confirm-thumb" class="confirm-thumb" src="" alt="">
+        <div class="confirm-meta">
+          <span class="confirm-title-text" id="confirm-title-preview"></span>
+          <span class="confirm-sub-text" id="confirm-loc-preview"></span>
+          <span class="confirm-sub-text" id="confirm-date-preview"></span>
+        </div>
+      </div>
+      <p class="confirm-warning">this removes it from your archive. it can't be undone</p>
+    </div>
+
+    <div class="dm-dialog-footer dm-dialog-footer--end">
+      <button type="button" class="btn-ghost" id="btn-cancel-delete" autofocus>cancel</button>
+      <button type="button" class="btn-danger-solid" id="btn-confirm-delete">delete</button>
+    </div>
+  </dialog>
+
+  <!-- SYSTEM UTILITIES DIALOG -->
+  <dialog id="utilities-dialog" class="dm-dialog dm-dialog--medium" closedby="any" aria-labelledby="utilities-dialog-title">
+    <div class="dm-dialog-header">
+      <h1 id="utilities-dialog-title" class="dm-dialog-title">system utilities</h1>
+    </div>
+
+    <div class="utilities-list">
+      <div class="utility-card">
+        <div class="utility-copy">
+          <span class="utility-heading">align database order</span>
+          <span class="utility-desc">re-sorts every record newest to oldest by its capture date, so the cloud order matches your archive. replaces the old local sort script.</span>
+          <span class="utility-status" id="sort-status-text">not run this session</span>
+        </div>
+        <button type="button" class="btn-ghost utility-action-btn" id="btn-run-db-sort">
+          <span id="btn-run-db-sort-text">run sorter</span>
         </button>
       </div>
-      <div class="modal-wrapper">
-        <div class="modal-body modal-body-column">
-        
-        <!-- Utility: DB Chronological Sorter -->
-        <div class="utility-box">
-          <div class="utility-text-group">
-            <h3 class="utility-title-h3">Align DB Order by Capture Date</h3>
-            <p class="utility-desc-text">re-sorts all database records sequentially newest-to-oldest using their parsed 'date' strings. this aligns the physical cloud order and replaces the old local 'npm run sort' script.</p>
-          </div>
-          <button type="button" class="btn utility-button" id="btn-run-db-sort">
-            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"/></svg>
-            <span id="btn-run-db-sort-text">run database sorter</span>
-          </button>
+
+      <div class="utility-card">
+        <div class="utility-copy">
+          <span class="utility-heading">purge cdn edge cache</span>
+          <span class="utility-desc">flushes the cloudflare edge cache for all media feeds. run it if uploads or edits are not showing on your main page yet.</span>
+          <span class="utility-status" id="purge-status-text">not run this session</span>
         </div>
-
-        <!-- Utility: Edge CDN Cache Invalidation -->
-        <div class="utility-box">
-          <div class="utility-text-group">
-            <h3 class="utility-title-h3">Purge CDN Edge Cache</h3>
-            <p class="utility-desc-text">flushes the cloudflare edge cdn cache for all API media feeds. run this if your uploaded photos or edits aren't instantly showing up on your main page.</p>
-          </div>
-          <button type="button" class="btn utility-button" id="btn-purge-cdn-cache">
-            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H18.5M4 8h4.5M4 4h4.5"/></svg>
-            <span id="btn-purge-cdn-cache-text">purge edge cache</span>
-          </button>
-        </div>
-
-        <!-- System Pipeline Output Feed -->
-        <div id="utility-terminal" class="utility-terminal-box">
-        </div>
-
-      </div>
-    </div>
-    </div>
-  </div>
-
-  <!-- Gorgeous EDIT/UPDATE Details Modal overlay -->
-  <div class="modal-overlay" id="edit-modal-overlay">
-    <div class="modal-container modal-container-upload">
-      <div class="modal-header">
-        <h2 class="modal-title">
-          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-          edit asset details
-        </h2>
-        <button class="btn-close-modal" id="btn-close-edit-modal" aria-label="Close modal">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="display-block"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        <button type="button" class="btn-ghost utility-action-btn" id="btn-purge-cdn-cache">
+          <span id="btn-purge-cdn-cache-text">purge cache</span>
         </button>
       </div>
-      <div class="modal-wrapper modal-wrapper-scroll">
-        <div class="modal-body" style="padding: 0; overflow: hidden; display: flex; height: 82vh;">
-        <form id="edit-cms-form" class="edit-cms-form">
-          <!-- LEFT SIDE: Media Preview & Actions -->
-          <div class="edit-media-sidebar" style="background: rgba(10, 9, 9, 0.4); padding: 1.25rem 1rem 1.25rem 1.85rem; display: flex; flex-direction: column; gap: 1rem; height: 100%; box-sizing: border-box; overflow: hidden; min-height: 0;">
-            <div style="width: 100%; display: flex; flex-direction: column; gap: 0.4rem; flex: 1; min-height: 0;">
-              <span style="font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.12em; width: 100%; text-align: left;">media preview</span>
-              <div class="edit-preview-container" style="width: 100%; flex: 1; border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; position: relative;">
-                <img id="edit-media-preview-img" src="" alt="preview" style="width: 100%; height: 100%; object-fit: contain;">
-                <div id="edit-media-preview-placeholder" style="display: none; font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--text-muted);">video preview</div>
-                
-                <!-- Navigation Arrows -->
-                <button type="button" class="btn-nav-arrow" id="btn-edit-prev" aria-label="Previous asset">
-                  <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-                </button>
-                <button type="button" class="btn-nav-arrow" id="btn-edit-next" aria-label="Next asset">
-                  <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-                </button>
-                
-                <!-- OVERLAID BUTTONS BAR -->
-                <div style="position: absolute; bottom: 0.75rem; right: 0.75rem; display: flex; gap: 0.5rem; z-index: 10;">
-                  <!-- Replace button uploader -->
-                  <div class="edit-photo-only" style="position: relative;">
-                    <button type="button" class="btn" style="height: 32px; display: flex; align-items: center; justify-content: center; gap: 0.4rem; border-color: rgba(255, 255, 255, 0.15); color: #fff; background: rgba(22, 21, 21, 0.8); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 0 0.8rem; font-family: 'DM Mono', monospace; font-size: 0.65rem; text-transform: lowercase; cursor: pointer; border-radius: var(--radius); transition: var(--transition);">
-                      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                      <span id="edit-photo-file-status">replace</span>
-                    </button>
-                    <input type="file" id="edit-photo-file-input" accept="image/*" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;">
-                  </div>
-
-                  <button type="button" class="btn" id="edit-delete-btn" style="height: 32px; border-color: rgba(217, 104, 104, 0.25); color: var(--danger); background: rgba(217, 104, 104, 0.15); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0 0.8rem; font-family: 'DM Mono', monospace; font-size: 0.65rem; text-transform: lowercase; cursor: pointer;">
-                    <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" style="stroke: var(--danger);"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                    <span>delete</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div class="pipeline-status" id="edit-pipeline-status" style="display: none; width: 100%; font-size: 0.65rem; max-height: 120px; overflow-y: auto; background: rgba(0,0,0,0.5); padding: 0.75rem; border-radius: var(--radius); border: 1px solid var(--border);"></div>
-          </div>
-
-          <!-- RIGHT SIDE: Metadata Form -->
-          <div class="edit-metadata-form" style="padding: 1.25rem 1.85rem 1.25rem 1rem; display: flex; flex-direction: column; gap: 1rem; overflow: hidden;">
-            <div class="form-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; flex: 1; overflow-y: auto; align-content: start;">
-              <div class="field-group" style="grid-column: span 2;">
-                <label for="edit-title">title</label>
-                <input type="text" id="edit-title" placeholder="untitled">
-              </div>
-              
-              <div class="field-group">
-                <label for="edit-date">capture date</label>
-                <input type="text" id="edit-date">
-              </div>
-              
-              <div class="field-group">
-                <label for="edit-location">location</label>
-                <input type="text" id="edit-location">
-              </div>
-
-              <!-- Edit Photo Aspect Ratio -->
-              <div class="field-group">
-                <label for="edit-aspect-ratio">aspect ratio (float)</label>
-                <input type="number" step="0.0001" id="edit-aspect-ratio" required>
-              </div>
-
-              <!-- Edit Photo Mode Only: Category select -->
-              <div class="field-group edit-photo-only">
-                <label for="edit-category">category</label>
-                <div class="form-select-wrapper">
-                  <select id="edit-category" class="form-select">
-                    <option value="">photographs</option>
-                    <option value="figures">figures</option>
-                  </select>
-                  <svg class="form-select-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
-                </div>
-              </div>
-
-              <!-- Edit Video Mode Only: Soundtrack name -->
-              <div class="field-group edit-video-only" style="grid-column: span 2;">
-                <label for="edit-music">soundtrack / music info</label>
-                <input type="text" id="edit-music">
-              </div>
-
-              <div class="field-group full-width" style="grid-column: span 2;">
-                <label for="edit-desc">description</label>
-                <textarea id="edit-desc" rows="8" placeholder="describe the context or story..." style="resize: none; height: 150px;"></textarea>
-              </div>
-            </div>
-
-            <!-- Edit Photo Mode Only: Hero Carousel Toggle -->
-            <div class="edit-photo-only" id="edit-carousel-toggle-wrapper" style="flex-shrink: 0; margin-top: 0.5rem;">
-              <div class="toggle-wrapper" style="display: flex; justify-content: space-between; align-items: center; background: rgba(22, 21, 21, 0.4); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.65rem 0.85rem;">
-                <span>show in carousel</span>
-                <label class="switch">
-                  <input type="checkbox" id="edit-hero-slide">
-                  <span class="slider"></span>
-                </label>
-              </div>
-            </div>
-
-            <div class="edit-modal-actions" style="display: flex; gap: 1rem; width: 100%; padding-top: 0.5rem; flex-shrink: 0;">
-              <button type="button" class="btn" id="edit-cancel-btn" style="flex: 1; height: 38px; border: 1px solid var(--border) !important; background: transparent; cursor: pointer;">
-                <span style="color: var(--text-muted) !important;">cancel</span>
-              </button>
-              <button type="submit" class="btn cta-btn" id="edit-submit-btn" style="flex: 2; height: 38px; cursor: pointer;">
-                <svg width="14" height="14" fill="none" stroke="#0a0a0a" stroke-width="2.5" viewBox="0 0 24 24" style="stroke: #0a0a0a !important; display: block;"><path d="M5 13l4 4L19 7"/></svg>
-                <span style="color: #0a0a0a !important;">save changes</span>
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
     </div>
+
+    <div class="dm-dialog-footer dm-dialog-footer--end">
+      <button type="button" class="btn-ghost" id="btn-close-utilities-modal">close</button>
     </div>
-  </div>
-
-  <!-- High Fidelity Custom Confirmation Dialog -->
-  <div class="modal-overlay confirm-modal-overlay-custom" id="confirm-modal-overlay">
-    <div class="modal-wrapper confirm-modal-wrapper">
-      <div class="confirm-modal-header">
-        <div class="confirm-modal-icon-bg">
-          <svg width="24" height="24" fill="none" stroke="var(--danger)" stroke-width="2" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-        </div>
-        <h2 class="confirm-modal-title">confirm deletion</h2>
-        <p id="confirm-delete-text" class="confirm-modal-desc">are you sure you want to permanently delete this asset? this action cannot be undone.</p>
-      </div>
-      <div class="confirm-modal-footer">
-        <button type="button" class="btn confirm-modal-btn-cancel" id="btn-cancel-delete">cancel</button>
-        <button type="button" class="btn confirm-modal-btn-delete" id="btn-confirm-delete">delete</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="toast" id="toast"></div>
-
+  </dialog>
 </body>
 </html>

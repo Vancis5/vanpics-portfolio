@@ -1,135 +1,124 @@
 import { API_BASE_URL } from './utils.js';
-import { getDocEl, showToast, updateBodyScrollState } from './ui.js';
+import { openDialog, closeDialog } from './ui.js';
+import { toast } from './toast.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
 
 export function initUtilities(options: { onDbSorted: () => void }) {
-  const utilitiesModal = getDocEl('utilities-modal-overlay');
-  const openUtilitiesModalBtn = document.getElementById('btn-open-utilities-modal');
-  const closeUtilitiesModalBtn = document.getElementById('btn-close-utilities-modal');
+  const openBtn = document.getElementById('btn-open-utilities-modal');
+  const closeBtn = document.getElementById('btn-close-utilities-modal');
   const runDbSortBtn = document.getElementById('btn-run-db-sort') as HTMLButtonElement | null;
   const runDbSortText = document.getElementById('btn-run-db-sort-text');
-  const purgeCdnCacheBtn = document.getElementById('btn-purge-cdn-cache') as HTMLButtonElement | null;
-  const purgeCdnCacheText = document.getElementById('btn-purge-cdn-cache-text');
-  const utilityTerminal = document.getElementById('utility-terminal');
+  const sortStatusText = document.getElementById('sort-status-text');
+  const purgeBtn = document.getElementById('btn-purge-cdn-cache') as HTMLButtonElement | null;
+  const purgeText = document.getElementById('btn-purge-cdn-cache-text');
+  const purgeStatusText = document.getElementById('purge-status-text');
 
-  if (openUtilitiesModalBtn) {
-    openUtilitiesModalBtn.addEventListener('click', () => {
-      utilitiesModal.classList.add('open');
-      updateBodyScrollState();
-      if (utilityTerminal) {
-        utilityTerminal.style.display = 'none';
-        utilityTerminal.innerText = '';
-      }
-    });
-  }
+  openBtn?.addEventListener('click', () => openDialog('utilities-dialog'));
+  closeBtn?.addEventListener('click', () => closeDialog('utilities-dialog'));
 
-  if (closeUtilitiesModalBtn) {
-    closeUtilitiesModalBtn.addEventListener('click', () => {
-      utilitiesModal.classList.remove('open');
-      updateBodyScrollState();
-    });
-  }
+  async function executeSort() {
+    if (!runDbSortBtn || !runDbSortText) return;
+    const token = getAdminToken();
+    if (!token) return;
 
-  if (runDbSortBtn && runDbSortText) {
-    runDbSortBtn.addEventListener('click', async () => {
-      const token = getAdminToken();
-      if (!token) {
-        showToast('please verify your admin token first', 'error');
-        return;
-      }
+    runDbSortBtn.disabled = true;
+    runDbSortText.innerText = 'sorting...';
 
-      runDbSortBtn.disabled = true;
-      runDbSortText.innerText = 'sorting collections...';
-      
-      if (utilityTerminal) {
-        utilityTerminal.style.display = 'block';
-        utilityTerminal.innerText = '> connecting to worker...\n';
-      }
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/sort-db`, {
+        method: 'POST',
+        headers: { 'X-Admin-Token': token }
+      });
 
-      try {
-        if (utilityTerminal) utilityTerminal.innerText += '> POST /api/admin/sort-db\n';
-        const res = await fetch(`${API_BASE_URL}/api/admin/sort-db`, {
-          method: 'POST',
-          headers: {
-            'X-Admin-Token': token
-          }
+      if (handleUnauthorized(res)) return;
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (sortStatusText) {
+          sortStatusText.innerText = 'sorted, just now';
+          sortStatusText.classList.add('done');
+        }
+        toast({
+          key: 'sort-db',
+          type: 'success',
+          title: 'order aligned',
+          message: `${data.sortedPhotos} photos, ${data.sortedVideos} videos`
         });
-
-        if (handleUnauthorized(res)) return;
-
-        const data = await res.json();
-        if (res.ok && data.success) {
-          showToast('database sorted successfully', 'success');
-          if (utilityTerminal) {
-            utilityTerminal.innerText += `> success! parsed and sorted:\n  - ${data.sortedPhotos} photos\n  - ${data.sortedVideos} videos\n> flushed api cache successfully!\n`;
-          }
-          options.onDbSorted();
-        } else {
-          showToast(data.error || 'sorting failed', 'error');
-          if (utilityTerminal) {
-            utilityTerminal.innerText += `> error: ${data.error || 'failed to execute database sort.'}\n`;
-          }
-        }
-      } catch (err) {
-        showToast('server connection failed', 'error');
-        if (utilityTerminal) {
-          utilityTerminal.innerText += `> error: connection to backend failed.\n`;
-        }
-      } finally {
-        runDbSortBtn.disabled = false;
-        runDbSortText.innerText = 'run database sorter';
-      }
-    });
-  }
-
-  if (purgeCdnCacheBtn && purgeCdnCacheText) {
-    purgeCdnCacheBtn.addEventListener('click', async () => {
-      const token = getAdminToken();
-      if (!token) {
-        showToast('please verify your admin token first', 'error');
-        return;
-      }
-
-      purgeCdnCacheBtn.disabled = true;
-      purgeCdnCacheText.innerText = 'purging cache...';
-
-      if (utilityTerminal) {
-        utilityTerminal.style.display = 'block';
-        utilityTerminal.innerText = '> invalidating edge cache keys...\n';
-      }
-
-      try {
-        if (utilityTerminal) utilityTerminal.innerText += '> POST /api/admin/purge-cache\n';
-        const res = await fetch(`${API_BASE_URL}/api/admin/purge-cache`, {
-          method: 'POST',
-          headers: {
-            'X-Admin-Token': token
-          }
+        options.onDbSorted();
+      } else {
+        toast({
+          key: 'sort-db',
+          type: 'error',
+          title: 'could not align order',
+          message: data?.error || 'worker returned an error',
+          action: { label: 'retry', onClick: executeSort }
         });
-
-        if (handleUnauthorized(res)) return;
-
-        const data = await res.json();
-        if (res.ok && data.success) {
-          showToast('edge cdn cache purged successfully', 'success');
-          if (utilityTerminal) {
-            utilityTerminal.innerText += `> success! invalidated ${data.purgedCount} local edge cache objects.\n> global edge nodes revalidate within 60s.\n`;
-          }
-        } else {
-          showToast(data.error || 'purge failed', 'error');
-          if (utilityTerminal) {
-            utilityTerminal.innerText += `> error: ${data.error || 'failed to purge cache.'}\n`;
-          }
-        }
-      } catch (err) {
-        showToast('server connection failed', 'error');
-        if (utilityTerminal) {
-          utilityTerminal.innerText += `> error: connection to cdn gateway failed.\n`;
-        }
-      } finally {
-        purgeCdnCacheBtn.disabled = false;
-        purgeCdnCacheText.innerText = 'purge edge cache';
       }
-    });
+    } catch {
+      toast({
+        key: 'sort-db',
+        type: 'error',
+        title: 'could not align order',
+        message: 'connection to worker failed',
+        action: { label: 'retry', onClick: executeSort }
+      });
+    } finally {
+      runDbSortBtn.disabled = false;
+      runDbSortText.innerText = 'run sorter';
+    }
   }
+
+  async function executePurge() {
+    if (!purgeBtn || !purgeText) return;
+    const token = getAdminToken();
+    if (!token) return;
+
+    purgeBtn.disabled = true;
+    purgeText.innerText = 'purging...';
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/purge-cache`, {
+        method: 'POST',
+        headers: { 'X-Admin-Token': token }
+      });
+
+      if (handleUnauthorized(res)) return;
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (purgeStatusText) {
+          purgeStatusText.innerText = 'cache purged, just now';
+          purgeStatusText.classList.add('done');
+        }
+        toast({
+          key: 'purge-cache',
+          type: 'success',
+          title: 'cache purged',
+          message: 'edits should show on the main page now'
+        });
+      } else {
+        toast({
+          key: 'purge-cache',
+          type: 'error',
+          title: 'could not purge cache',
+          message: data?.error || 'cloudflare did not respond',
+          action: { label: 'retry', onClick: executePurge }
+        });
+      }
+    } catch {
+      toast({
+        key: 'purge-cache',
+        type: 'error',
+        title: 'could not purge cache',
+        message: 'cloudflare did not respond',
+        action: { label: 'retry', onClick: executePurge }
+      });
+    } finally {
+      purgeBtn.disabled = false;
+      purgeText.innerText = 'purge cache';
+    }
+  }
+
+  runDbSortBtn?.addEventListener('click', executeSort);
+  purgeBtn?.addEventListener('click', executePurge);
 }
