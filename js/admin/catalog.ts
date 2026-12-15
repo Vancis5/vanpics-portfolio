@@ -27,10 +27,12 @@ function updateClearButtonVisibility() {
 }
 
 function updateViewToggleUI() {
+  const toggle = document.querySelector('.view-toggle');
   const gridBtn = document.getElementById('view-grid-btn');
   const listBtn = document.getElementById('view-list-btn');
   const isGrid = viewMode === 'grid';
 
+  toggle?.classList.toggle('is-list', !isGrid);
   gridBtn?.classList.toggle('active', isGrid);
   gridBtn?.setAttribute('aria-pressed', isGrid ? 'true' : 'false');
   listBtn?.classList.toggle('active', !isGrid);
@@ -206,17 +208,20 @@ export function initCatalog(options: {
     renderArchives();
   });
 
-  gridBtn?.addEventListener('click', () => {
-    viewMode = 'grid';
-    localStorage.setItem('vanpics_cms_view', 'grid');
+  const switchView = (next: ViewMode) => {
+    if (viewMode === next) return;
+    viewMode = next;
+    localStorage.setItem('vanpics_cms_view', next);
     renderArchives();
-  });
+    if (itemsContainer) {
+      itemsContainer.classList.remove('is-fading-in');
+      void itemsContainer.offsetWidth;
+      itemsContainer.classList.add('is-fading-in');
+    }
+  };
 
-  listBtn?.addEventListener('click', () => {
-    viewMode = 'list';
-    localStorage.setItem('vanpics_cms_view', 'list');
-    renderArchives();
-  });
+  gridBtn?.addEventListener('click', () => switchView('grid'));
+  listBtn?.addEventListener('click', () => switchView('list'));
 
   btnClearFilters?.addEventListener('click', handleClearFilters);
 

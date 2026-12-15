@@ -457,23 +457,44 @@ button,
 }
 
 .view-toggle {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
+  background: var(--surface);
   overflow: hidden;
   height: 40px;
 }
 
+.view-toggle::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 50%;
+  background: #262626;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+
+.view-toggle.is-list::before {
+  transform: translateX(100%);
+}
+
 .seg-btn {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   padding: 0 14px;
   border: 0;
-  background: var(--surface);
+  background: transparent;
   color: var(--text-muted);
   font-size: 12px;
   cursor: pointer;
+  transition: color 0.2s ease;
 }
 
 .seg-btn + .seg-btn {
@@ -481,8 +502,16 @@ button,
 }
 
 .seg-btn.active {
-  background: #262626;
   color: var(--text);
+}
+
+@keyframes catalogFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.catalog-root.is-fading-in {
+  animation: catalogFadeIn 0.22s ease-out;
 }
 
 .btn-clear-filters {
