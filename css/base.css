@@ -90,7 +90,6 @@
 }
 
 html {
-  scrollbar-gutter: stable;
   scrollbar-width: none;
   -ms-overflow-style: none;
   overflow-x: clip;

@@ -5,6 +5,7 @@ import { initUploader } from './admin/uploader.js';
 import { initEditor, openEditModal } from './admin/editor.js';
 import { initCatalog, loadArchives, getArchivesList } from './admin/catalog.js';
 import { initUtilities } from './admin/utilities.js';
+import { initAdminScrollbar } from './admin/scrollbar.js';
 
 installDialogLightDismissFallback();
 initConnectionToasts();
@@ -27,3 +28,5 @@ initCatalog({
 initUtilities({
   onDbSorted: loadArchives
 });
+
+initAdminScrollbar();
