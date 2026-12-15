@@ -23,6 +23,8 @@
 }
 
 :root {
+  --font-serif: 'Cormorant Garamond', serif;
+  --font-mono: 'DM Mono', monospace;
   --bg: #0c0b09;
   --text: #d9d1c1;
   --text-muted: #a39b8a;
@@ -63,7 +65,7 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   isolation: isolate;
 }
@@ -73,7 +75,7 @@ body {
   position: absolute;
   left: -30px;
   top: 60px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--font-serif);
   font-weight: 500;
   font-size: 420px;
   line-height: 1;
@@ -166,7 +168,7 @@ body {
 
 .login-title {
   margin: 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--font-serif);
   font-style: italic;
   font-weight: 500;
   font-size: 30px;
@@ -235,7 +237,7 @@ body {
 .login-input:-webkit-autofill:hover,
 .login-input:-webkit-autofill:focus,
 .login-input:-webkit-autofill:active {
-  font-family: 'DM Mono', monospace !important;
+  font-family: var(--font-mono) !important;
   font-size: 16px !important;
   letter-spacing: 0.22em !important;
   -webkit-text-fill-color: var(--text) !important;

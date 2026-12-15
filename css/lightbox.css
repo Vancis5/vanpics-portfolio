@@ -466,7 +466,7 @@
   border-radius: 3px;
   background: rgba(17, 16, 16, 0.78);
   color: rgba(var(--text-rgb), 0.82);
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.62rem;
   letter-spacing: 0.12em;
   text-align: center;
@@ -612,7 +612,7 @@
 }
 
 #lightbox-title {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--font-serif);
   font-size: clamp(1.2rem, 5vw, 2rem);
   font-weight: 400;
   font-style: italic;
@@ -652,7 +652,7 @@
   }
 
   #lightbox-title {
-    font-family: 'Cormorant Garamond', serif;
+    font-family: var(--font-serif);
     font-size: clamp(1.9rem, 3.5vw, 2.35rem);
     line-height: 1.25;
     padding-bottom: 0.35rem;
@@ -746,7 +746,7 @@
     background: none;
     border: 0;
     color: var(--dynamic-text-faint, var(--text-faint));
-    font-family: 'DM Mono', monospace;
+    font-family: var(--font-mono);
     font-weight: 400;
     font-size: 0.55rem;
     line-height: 1.1;
@@ -783,7 +783,7 @@
 }
 
 #lightbox-meta {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 400;
   font-size: 0.65rem;
   letter-spacing: 0.08em;
@@ -925,7 +925,7 @@
   border: 0;
   border-bottom: 1px solid var(--dynamic-text-faint, rgba(var(--text-rgb), 0.40));
   color: var(--dynamic-text-muted, rgba(var(--text-rgb), 0.78));
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 400;
   font-size: 0.65rem;
   line-height: 1.1;
@@ -1518,7 +1518,7 @@ html.custom-cursor-enabled #lightbox-close::before {
 }
 
 #lightbox[data-lb-layout="tablet-portrait"] #lightbox-title {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--font-serif);
   font-style: italic;
   font-weight: 400;
   font-size: clamp(1.95rem, 3.4vw, 2.45rem);
@@ -1535,7 +1535,7 @@ html.custom-cursor-enabled #lightbox-close::before {
 #lightbox[data-lb-layout="tablet-portrait"] #lightbox-desc {
   grid-column: 1;
   grid-row: 2;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--font-serif);
   font-size: 1.04rem;
   line-height: 1.45;
   max-height: 4.35em;
@@ -1569,7 +1569,7 @@ html.custom-cursor-enabled #lightbox-close::before {
   background: none;
   border: 0;
   color: var(--dynamic-text-faint, var(--text-faint));
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 400;
   font-size: 0.58rem;
   line-height: 1.1;
@@ -1776,7 +1776,7 @@ html.custom-cursor-enabled #lightbox-close::before {
 }
 
 #lightbox[data-lb-layout="tablet-landscape"] #lightbox-title {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--font-serif);
   font-style: italic;
   font-weight: 400;
   font-size: clamp(1.95rem, 2.8vw, 2.5rem);
@@ -1796,7 +1796,7 @@ html.custom-cursor-enabled #lightbox-close::before {
   overflow: visible;
   -webkit-mask-image: none;
   mask-image: none;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--font-serif);
   font-size: 1.03rem;
   line-height: 1.68;
   max-width: 36ch;

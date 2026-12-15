@@ -39,7 +39,7 @@
 }
 
 .loader-brand {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--font-serif);
   font-style: normal;
   font-weight: 400;
   font-size: clamp(1.2rem, 3vw, 1.6rem);
@@ -149,7 +149,7 @@ html.fonts-ready .loader-brand {
 }
 
 .loader-status {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.55rem;
   letter-spacing: 0.08em;
   color: var(--text-faint, rgba(221, 216, 207, 0.4));
@@ -235,7 +235,7 @@ html.fonts-ready .loader-status {
 }
 
 .empty-state p {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.55rem;
   letter-spacing: 0.2em;
   color: var(--text-faint);

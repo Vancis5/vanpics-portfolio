@@ -1,6 +1,6 @@
 video-player {
   display: contents;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
 }
 
 video-player video,
@@ -33,7 +33,7 @@ media-tooltip-group {
 
 .media-minimal-skin,
 .media-minimal-skin * {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
 }
 
 .media-minimal-skin *,

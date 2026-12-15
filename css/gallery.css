@@ -58,7 +58,7 @@
 }
 
 #gallery-header p {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 400;
   font-size: 0.72rem;
   letter-spacing: 0.22em;
@@ -222,7 +222,7 @@
 }
 
 .date-header {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.65rem;
   letter-spacing: 0.25em;
   color: rgba(var(--text-rgb), 0.60);
@@ -386,7 +386,7 @@
 .photo-card-date {
   position: relative;
   z-index: 2;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 400;
   font-size: clamp(0.4rem, 1.5vw, 0.5rem);
   color: var(--text-muted);
@@ -407,7 +407,7 @@
 }
 
 .motion-card .photo-card-title {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--font-serif);
   font-size: clamp(1.1rem, 3vw, 1.8rem);
   font-style: italic;
   text-align: center;
