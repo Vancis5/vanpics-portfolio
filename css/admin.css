@@ -826,19 +826,27 @@ dialog.dm-dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   opacity: 0;
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
   transition:
     opacity 0.2s ease,
+    backdrop-filter 0.2s ease,
+    -webkit-backdrop-filter 0.2s ease,
     display 0.2s allow-discrete,
     overlay 0.2s allow-discrete;
 }
 
 dialog.dm-dialog[open]::backdrop {
   opacity: 1;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 @starting-style {
   dialog.dm-dialog[open]::backdrop {
     opacity: 0;
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
   }
 }
 

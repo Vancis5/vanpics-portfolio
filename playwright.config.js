@@ -33,6 +33,11 @@ export default defineConfig({
     /* Base URL to use in actions like `await page.goto('')`. */
     baseURL: 'http://127.0.0.1:5199',
 
+    /* Skip incrementing the production visitor counter during test runs */
+    extraHTTPHeaders: {
+      'x-test-run': '1',
+    },
+
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
   },
