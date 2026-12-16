@@ -787,12 +787,16 @@
   font-weight: 400;
   font-size: 0.65rem;
   letter-spacing: 0.08em;
-  color: var(--dynamic-text-faint, var(--text-faint));
+  color: var(--dynamic-text-muted, rgba(233, 229, 220, 0.78));
   text-transform: lowercase;
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
   align-items: flex-start;
+}
+
+#lightbox-meta .meta-item svg {
+  opacity: 0.72;
 }
 
 @media (max-width: 1023px),

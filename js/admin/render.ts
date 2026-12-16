@@ -28,12 +28,10 @@ export function renderSingleCardHtml(p: any): string {
         ` : ''}
       </div>
       <div class="card-info">
-        <div class="card-header-row">
-          <div class="card-title" title="${title}">${title}</div>
-          <span class="badge ${typeClass}">${typeLabel}</span>
-        </div>
+        <div class="card-title" title="${title}">${title}</div>
         <span class="card-meta-line" title="${loc}">${loc}</span>
-        <span class="card-meta-line" title="${date}">${date}</span>
+        <span class="card-meta-line card-date" title="${date}">${date}</span>
+        <span class="card-type-label ${typeClass}">${typeLabel}</span>
       </div>
     </article>
   `;
@@ -51,7 +49,7 @@ export function renderSingleRowHtml(p: any): string {
       <div class="list-title-cell">
         <input class="list-inp" type="text" aria-label="title" data-field="title" value="${title}">
       </div>
-      <span class="badge list-badge-cell ${typeClass}">${typeLabel}</span>
+      <span class="card-type-label list-badge-cell ${typeClass}">${typeLabel}</span>
       <div class="list-loc-cell">
         <input class="list-inp" type="text" aria-label="location" data-field="location" value="${loc}" placeholder="unknown location">
       </div>
