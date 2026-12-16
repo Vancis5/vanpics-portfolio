@@ -118,6 +118,11 @@ export function renderArchivesList(
     return true;
   });
 
+  const countEl = document.getElementById('mobile-archive-count');
+  if (countEl) {
+    countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
+  }
+
   filtered.sort((a: any, b: any) => {
     const draftA = isUntitled(a);
     const draftB = isUntitled(b);

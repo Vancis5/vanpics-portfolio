@@ -47,9 +47,27 @@
         <button type="button" class="btn-ghost" id="btn-open-utilities-modal">utilities</button>
         <button type="button" class="btn-ghost" id="btn-logout">log out</button>
       </div>
+
+      <div class="mobile-more-wrap">
+        <button type="button" class="mobile-more-btn" id="btn-mobile-more" aria-label="more" aria-haspopup="menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+        </button>
+        <div class="mobile-more-menu" id="mobile-more-menu" role="menu" hidden>
+          <button type="button" class="mobile-more-item" id="btn-mobile-utilities" role="menuitem">utilities</button>
+          <button type="button" class="mobile-more-item" id="btn-mobile-logout" role="menuitem">log out</button>
+        </div>
+      </div>
     </header>
 
     <div class="toolbar" id="admin-toolbar">
+      <div class="mobile-type-chips" id="mobile-type-chips" role="group" aria-label="media type">
+        <button type="button" class="mobile-chip active" data-filter="all" aria-pressed="true">all</button>
+        <button type="button" class="mobile-chip" data-filter="photo" aria-pressed="false">photos</button>
+        <button type="button" class="mobile-chip" data-filter="video" aria-pressed="false">videos</button>
+        <button type="button" class="mobile-chip" data-filter="figures" aria-pressed="false">figures</button>
+        <button type="button" class="mobile-chip" data-filter="draft" aria-pressed="false">drafts</button>
+      </div>
+
       <label class="search-field">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input type="search" id="dashboard-search" aria-label="search archives" placeholder="search archives" autocomplete="off" spellcheck="false">
@@ -91,15 +109,18 @@
           <svg class="select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </div>
 
-        <div class="view-toggle" role="group" aria-label="view mode">
-          <button type="button" class="seg-btn active" id="view-grid-btn" aria-pressed="true">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-            grid
-          </button>
-          <button type="button" class="seg-btn" id="view-list-btn" aria-pressed="false">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-            list
-          </button>
+        <div class="mobile-count-view-row">
+          <span class="mobile-archive-count" id="mobile-archive-count"></span>
+          <div class="view-toggle" role="group" aria-label="view mode">
+            <button type="button" class="seg-btn active" id="view-grid-btn" aria-pressed="true" aria-label="grid view">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+              <span>grid</span>
+            </button>
+            <button type="button" class="seg-btn" id="view-list-btn" aria-pressed="false" aria-label="list view">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+              <span>list</span>
+            </button>
+          </div>
         </div>
 
         <button type="button" class="btn-ghost btn-clear-filters" id="btn-clear-filters">clear</button>
@@ -109,6 +130,19 @@
     <main id="items-container" class="catalog-root">
       <p class="catalog-status-msg">loading active archives...</p>
     </main>
+
+    <div class="mobile-bottom-dock" id="mobile-bottom-dock">
+      <div class="mobile-dock-fade" aria-hidden="true"></div>
+      <div class="mobile-dock-bar">
+        <label class="mobile-dock-search">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="mobile-dashboard-search" aria-label="search archives" placeholder="search archives" autocomplete="off" spellcheck="false">
+        </label>
+        <button type="button" class="mobile-dock-add" id="btn-mobile-add-media" aria-label="add media">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- ADD MEDIA DIALOG -->

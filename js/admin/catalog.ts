@@ -72,16 +72,23 @@ export async function loadArchives() {
 
 function handleClearFilters() {
   const searchInput = document.getElementById('dashboard-search') as HTMLInputElement | null;
+  const mobileSearchInput = document.getElementById('mobile-dashboard-search') as HTMLInputElement | null;
   const filterTypeEl = document.getElementById('filter-type') as HTMLSelectElement | null;
   const filterSortEl = document.getElementById('filter-sort') as HTMLSelectElement | null;
   const filterGroupEl = document.getElementById('filter-group') as HTMLSelectElement | null;
 
   searchQuery = '';
   if (searchInput) searchInput.value = '';
+  if (mobileSearchInput) mobileSearchInput.value = '';
   localStorage.setItem('vanpics_cms_search', '');
 
   activeFilter = 'all';
   if (filterTypeEl) filterTypeEl.value = 'all';
+  document.querySelectorAll<HTMLElement>('#mobile-type-chips .mobile-chip').forEach((chip) => {
+    const on = chip.dataset.filter === 'all';
+    chip.classList.toggle('active', on);
+    chip.setAttribute('aria-pressed', String(on));
+  });
   localStorage.setItem('vanpics_cms_filter_type', 'all');
 
   if (filterSortEl) filterSortEl.value = 'date-desc';
@@ -155,6 +162,7 @@ export function initCatalog(options: {
   onOpenEdit: (type: string, id: string | number) => void;
 }) {
   const searchInput = document.getElementById('dashboard-search') as HTMLInputElement | null;
+  const mobileSearchInput = document.getElementById('mobile-dashboard-search') as HTMLInputElement | null;
   const filterTypeDrop = document.getElementById('filter-type') as HTMLSelectElement | null;
   const filterSortDrop = document.getElementById('filter-sort') as HTMLSelectElement | null;
   const filterGroupDrop = document.getElementById('filter-group') as HTMLSelectElement | null;
@@ -164,6 +172,7 @@ export function initCatalog(options: {
   const itemsContainer = document.getElementById('items-container');
 
   if (searchInput) searchInput.value = searchQuery;
+  if (mobileSearchInput) mobileSearchInput.value = searchQuery;
   if (filterTypeDrop) filterTypeDrop.value = activeFilter;
   if (filterSortDrop) filterSortDrop.value = localStorage.getItem('vanpics_cms_filter_sort') || 'date-desc';
   if (filterGroupDrop) filterGroupDrop.value = localStorage.getItem('vanpics_cms_filter_group') || 'none';
@@ -186,16 +195,73 @@ export function initCatalog(options: {
     });
   });
 
-  searchInput?.addEventListener('input', (e: Event) => {
-    searchQuery = (e.target as HTMLInputElement).value.trim();
+  const syncSearch = (val: string) => {
+    searchQuery = val.trim();
+    if (searchInput && searchInput.value !== val) searchInput.value = val;
+    if (mobileSearchInput && mobileSearchInput.value !== val) mobileSearchInput.value = val;
     localStorage.setItem('vanpics_cms_search', searchQuery);
+    renderArchives();
+  };
+
+  searchInput?.addEventListener('input', (e: Event) => syncSearch((e.target as HTMLInputElement).value));
+  mobileSearchInput?.addEventListener('input', (e: Event) => syncSearch((e.target as HTMLInputElement).value));
+
+  const syncTypeChips = (val: string) => {
+    document.querySelectorAll<HTMLElement>('#mobile-type-chips .mobile-chip').forEach((chip) => {
+      const on = chip.dataset.filter === val;
+      chip.classList.toggle('active', on);
+      chip.setAttribute('aria-pressed', String(on));
+    });
+  };
+  syncTypeChips(activeFilter);
+
+  document.getElementById('mobile-type-chips')?.addEventListener('click', (e: Event) => {
+    const chip = (e.target as HTMLElement | null)?.closest<HTMLElement>('.mobile-chip');
+    const val = chip?.dataset.filter;
+    if (!val) return;
+    activeFilter = val;
+    if (filterTypeDrop) filterTypeDrop.value = val;
+    localStorage.setItem('vanpics_cms_filter_type', val);
+    syncTypeChips(val);
     renderArchives();
   });
 
   filterTypeDrop?.addEventListener('change', (e: Event) => {
     activeFilter = (e.target as HTMLSelectElement).value;
     localStorage.setItem('vanpics_cms_filter_type', activeFilter);
+    syncTypeChips(activeFilter);
     renderArchives();
+  });
+
+  const moreBtn = document.getElementById('btn-mobile-more');
+  const moreMenu = document.getElementById('mobile-more-menu');
+  const closeMore = () => {
+    if (!moreMenu || !moreBtn) return;
+    moreMenu.hidden = true;
+    moreBtn.setAttribute('aria-expanded', 'false');
+  };
+  moreBtn?.addEventListener('click', (e: Event) => {
+    e.stopPropagation();
+    if (!moreMenu) return;
+    const next = moreMenu.hidden;
+    moreMenu.hidden = !next;
+    moreBtn.setAttribute('aria-expanded', String(next));
+  });
+  document.addEventListener('click', (e: Event) => {
+    if (moreMenu && !moreMenu.hidden && !moreMenu.contains(e.target as Node) && e.target !== moreBtn) {
+      closeMore();
+    }
+  });
+  document.getElementById('btn-mobile-utilities')?.addEventListener('click', () => {
+    closeMore();
+    document.getElementById('btn-open-utilities-modal')?.click();
+  });
+  document.getElementById('btn-mobile-logout')?.addEventListener('click', () => {
+    closeMore();
+    document.getElementById('btn-logout')?.click();
+  });
+  document.getElementById('btn-mobile-add-media')?.addEventListener('click', () => {
+    document.getElementById('btn-open-upload-modal')?.click();
   });
 
   filterSortDrop?.addEventListener('change', (e: Event) => {
