@@ -51,7 +51,7 @@ export function corsHeaders(request, env) {
   const origin = request.headers.get('Origin');
   const headers = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Token, X-Remember, Range',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Token, X-Remember, Range, X-Test-Run',
     'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',

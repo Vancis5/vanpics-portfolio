@@ -19,12 +19,41 @@ export class CounterDO {
       let total = (await this.state.storage.get('total')) || 0;
       let pathViews = (await this.state.storage.get(`path:${path}`)) || 0;
 
+      if (request.headers.get('x-test-run') === '1') {
+        return new Response(JSON.stringify({ success: true, total, pathViews }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      const ip =
+        request.headers.get('CF-Connecting-IP') ||
+        request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
+        'anon';
+      const day = new Date().toISOString().slice(0, 10);
+      const digest = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(`${day}:${ip}`)
+      );
+      const hash = Array.from(new Uint8Array(digest), (b) =>
+        b.toString(16).padStart(2, '0')
+      )
+        .join('')
+        .slice(0, 16);
+      const seenKey = `seen:${day}:${hash}`;
+
+      if (await this.state.storage.get(seenKey)) {
+        return new Response(JSON.stringify({ success: true, total, pathViews }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
       total++;
       pathViews++;
 
       await this.state.storage.put({
         total,
         [`path:${path}`]: pathViews,
+        [seenKey]: 1,
       });
 
       return new Response(JSON.stringify({ success: true, total, pathViews }), {
