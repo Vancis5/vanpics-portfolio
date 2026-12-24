@@ -11,7 +11,10 @@ export function initAdminScrollbar(): void {
   let startScroll = 0;
 
   function getActiveScroller(): HTMLElement | null {
-    return mobileMq.matches && scrollContainer ? scrollContainer : null;
+    if (!mobileMq.matches || !scrollContainer) return null;
+    const cs = getComputedStyle(scrollContainer);
+    if (cs.display === 'contents' || cs.overflowY === 'visible') return null;
+    return scrollContainer;
   }
 
   function getMetrics() {
