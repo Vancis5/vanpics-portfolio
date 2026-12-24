@@ -152,6 +152,10 @@ input {
   padding: 0 48px 56px;
 }
 
+.admin-scroll {
+  display: contents;
+}
+
 /* Header */
 .admin-header {
   display: flex;
@@ -962,30 +966,148 @@ dialog.dm-dialog[open]::backdrop {
   display: none;
 }
 
+html.modal-open,
+body.modal-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* Dialog additions hidden on desktop */
+.dm-dialog-close,
+.drop-empty-mobile,
+.preview-size-label,
+.btn-pill-remove,
+.confirm-title-mobile,
+.confirm-warning-mobile,
+.confirm-cancel-mobile,
+.sheet-drag-handle,
+.upload-progress-bar,
+.dm-submit-error,
+.edit-skeleton,
+.edit-preview-error {
+  display: none;
+}
+
+.dm-field-row {
+  display: contents;
+}
+
+.upload-stage-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.upload-video-stack .upload-stage-wrap:last-child {
+  flex: 0 0 auto;
+}
+
+.preview-pill-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.btn-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  flex: none;
+  animation: dm-spin 800ms linear infinite;
+}
+
+.btn-spinner[hidden] {
+  display: none !important;
+}
+
+@keyframes dm-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes dm-pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+@keyframes dm-fade-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes dm-preview-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes dm-panel-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes dm-toast-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes dm-toast-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(6px); }
+}
+
 /* Segmented photo/video switch */
 .mode-switch {
+  position: relative;
   display: flex;
   padding: 3px;
-  border: 1px solid var(--border-strong);
+  gap: 4px;
+  border: 1px solid #333333;
   border-radius: 10px;
   background: #101010;
 }
 
+.seg-indicator {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 10px) / 2);
+  border-radius: 7px;
+  background: #d4cdbd;
+  transform: translateX(0);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.mode-switch.is-second .seg-indicator,
+.cat-segmented.is-second .seg-indicator {
+  transform: translateX(calc(100% + 4px));
+}
+
 .mode-seg {
+  position: relative;
+  z-index: 1;
   flex: 1;
   height: 34px;
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--text-soft);
+  color: #e8e2d4;
   font-size: 12px;
+  font-weight: 500;
   letter-spacing: 0.08em;
   cursor: pointer;
+  transition: color 150ms ease, background-color 120ms ease-out;
 }
 
 .mode-seg.active {
-  background: var(--text-sand);
-  color: var(--surface-elevated);
+  background: transparent;
+  color: #141414;
 }
 
 /* Dropzones & Previews */
@@ -1108,6 +1230,7 @@ dialog.dm-dialog[open]::backdrop {
 
 /* Category segmented control & carousel checkbox */
 .cat-segmented {
+  position: relative;
   display: flex;
   width: 100%;
   padding: 3px;
@@ -1117,10 +1240,11 @@ dialog.dm-dialog[open]::backdrop {
 }
 
 .cat-seg {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
   display: flex;
-  position: relative;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
@@ -1139,20 +1263,25 @@ dialog.dm-dialog[open]::backdrop {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.15s, color 0.15s;
+  transition: color 150ms ease, background-color 120ms ease-out;
 }
 
-.cat-seg:hover > span {
-  background: rgba(255, 255, 255, 0.06);
+@media (hover: hover) {
+  .cat-seg input:not(:checked) + span:hover {
+    background: #1e1e1e;
+  }
+  .mode-seg:not(.active):hover {
+    background: #1e1e1e;
+  }
 }
 
 .cat-seg input:checked + span {
-  background: var(--text-sand);
-  color: var(--surface);
+  background: transparent;
+  color: #141414;
 }
 
 .cat-seg input:focus-visible + span {
-  outline: 2px solid var(--accent-teal);
+  outline: 2px solid #d4cdbd;
   outline-offset: 2px;
 }
 
@@ -1163,10 +1292,11 @@ dialog.dm-dialog[open]::backdrop {
   gap: 12px;
   height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid #333333;
   border-radius: 8px;
   background: var(--surface-input);
   font-size: 12px;
+  transition: background-color 120ms ease-out;
 }
 
 .checkbox-row {
@@ -1175,17 +1305,48 @@ dialog.dm-dialog[open]::backdrop {
   -webkit-user-select: none;
 }
 
+@media (hover: hover) {
+  .checkbox-row:hover {
+    background: #161616;
+  }
+}
+
+.checkbox-row:active {
+  background: #1c1c1c;
+}
+
+.checkbox-row:focus-within {
+  outline: 2px solid #d4cdbd;
+  outline-offset: 2px;
+}
+
 .dm-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  color-scheme: dark;
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--text-sand);
+  border: 1px solid #555555;
+  border-radius: 4px;
+  background-color: #181818;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 12px;
+  accent-color: #5c574e;
   cursor: pointer;
   flex: none;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.dm-checkbox:checked {
+  background-color: #5c574e;
+  border-color: #5c574e;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23E8E2D4' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
 }
 
 .dm-checkbox:focus-visible {
-  outline: 2px solid var(--accent-teal);
+  outline: 2px solid #d4cdbd;
   outline-offset: 2px;
 }
 
@@ -1353,7 +1514,11 @@ dialog.dm-dialog[open]::backdrop {
 }
 
 .utility-status.done {
-  color: var(--accent-teal);
+  color: #a8c69f;
+}
+
+.utility-status.error {
+  color: #e58a7f;
 }
 
 .utility-action-btn {
@@ -1522,13 +1687,35 @@ dialog.dm-dialog[open]::backdrop {
 @media (max-width: 640px) {
   html,
   body {
-    overflow-x: hidden;
+    height: 100%;
+    overflow: hidden;
   }
   .admin-shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
     max-width: 100vw;
-    overflow-x: hidden;
+    overflow: hidden;
     box-sizing: border-box;
+    padding: 0;
+  }
+  .admin-scroll {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
     padding: 0 20px calc(104px + env(safe-area-inset-bottom));
+  }
+  .admin-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  html.modal-open .admin-scroll {
+    overflow-y: hidden;
   }
   .admin-header {
     padding: 20px 0 8px;
@@ -1768,7 +1955,7 @@ dialog.dm-dialog[open]::backdrop {
   }
   .mobile-bottom-dock {
     display: block;
-    position: fixed;
+    position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
@@ -1837,5 +2024,1157 @@ dialog.dm-dialog[open]::backdrop {
     bottom: calc(92px + env(safe-area-inset-bottom));
     width: auto;
     max-width: none;
+  }
+}
+
+
+/* ============================================================
+   MOBILE MODALS & UTILITIES SHEET (< 768px)
+   ============================================================ */
+@media (max-width: 767px) {
+  /* Full-screen Add & Edit dialogs */
+  dialog#upload-dialog.dm-dialog,
+  dialog#edit-dialog.dm-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #111111;
+    color: #e8e2d4;
+    box-shadow: none;
+    overflow: hidden;
+    display: none;
+    flex-direction: column;
+    transform: translateY(24px);
+    opacity: 0;
+    transition:
+      opacity 200ms cubic-bezier(0.4, 0, 1, 1),
+      transform 200ms cubic-bezier(0.4, 0, 1, 1),
+      display 200ms allow-discrete,
+      overlay 200ms allow-discrete;
+  }
+
+  dialog#upload-dialog.dm-dialog[open],
+  dialog#edit-dialog.dm-dialog[open] {
+    display: flex;
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      display 280ms allow-discrete,
+      overlay 280ms allow-discrete;
+  }
+
+  @starting-style {
+    dialog#upload-dialog.dm-dialog[open],
+    dialog#edit-dialog.dm-dialog[open] {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+
+  dialog#upload-dialog.dm-dialog::backdrop,
+  dialog#edit-dialog.dm-dialog::backdrop {
+    background: #111111;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Shared modal header */
+  #upload-dialog .dm-dialog-header,
+  #edit-dialog .dm-dialog-header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+    border-bottom: 1px solid #262626;
+    background: #111111;
+  }
+
+  #upload-dialog .dm-dialog-title,
+  #edit-dialog .dm-dialog-title {
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: #e8e2d4;
+    margin: 0;
+  }
+
+  .dm-dialog-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #333333;
+    border-radius: 8px;
+    background: transparent;
+    color: #e8e2d4;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 120ms ease-out, transform 120ms ease-out;
+  }
+
+  @media (hover: hover) {
+    .dm-dialog-close:hover:not(:disabled) {
+      background: #262626;
+    }
+  }
+
+  .dm-dialog-close:active:not(:disabled) {
+    transform: scale(0.94);
+    background: #262626;
+  }
+
+  .dm-dialog-close:focus-visible {
+    outline: 2px solid #d4cdbd;
+    outline-offset: 2px;
+  }
+
+  .dm-dialog-close:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  /* Scrollable form body */
+  #upload-dialog .dm-dialog-form,
+  #edit-dialog .dm-dialog-form {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #upload-dialog .dm-dialog-columns,
+  #edit-dialog .dm-dialog-columns {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    gap: 14px;
+  }
+
+  #edit-dialog .dm-dialog-columns {
+    gap: 12px;
+  }
+
+  #upload-dialog .dm-media-col {
+    gap: 12px;
+  }
+
+  #edit-dialog .dm-media-col {
+    gap: 0;
+  }
+
+  #upload-dialog .dm-fields-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  #edit-dialog .dm-fields-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  #upload-dialog .dm-field-row,
+  #edit-dialog .dm-field-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  /* Labels, inputs, textareas */
+  #upload-dialog .dm-label,
+  #edit-dialog .dm-label {
+    font-size: 12px;
+    color: #a19c91;
+    margin-bottom: 6px;
+    letter-spacing: 0;
+  }
+
+  #upload-dialog .dm-input,
+  #edit-dialog .dm-input {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border: 1px solid #333333;
+    border-radius: 8px;
+    background: #181818;
+    color: #e8e2d4;
+    font-size: 16px;
+    line-height: normal;
+    transition: border-color 120ms ease-out;
+  }
+
+  #upload-dialog .dm-input::placeholder,
+  #edit-dialog .dm-input::placeholder {
+    color: #a19c91;
+    opacity: 0.72;
+  }
+
+  @media (hover: hover) {
+    #upload-dialog .dm-input:hover:not(:disabled),
+    #edit-dialog .dm-input:hover:not(:disabled) {
+      border-color: #444444;
+    }
+  }
+
+  #upload-dialog .dm-input:focus-visible,
+  #edit-dialog .dm-input:focus-visible {
+    border-color: #d4cdbd;
+    box-shadow: 0 0 0 1px #d4cdbd;
+    outline: none;
+  }
+
+  #upload-dialog .dm-input:disabled,
+  #edit-dialog .dm-input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  #upload-dialog .dm-textarea {
+    height: 88px;
+    padding: 12px 14px;
+    resize: none;
+    line-height: 1.45;
+  }
+
+  #edit-dialog .dm-textarea {
+    height: 72px;
+    padding: 12px 14px;
+    resize: none;
+    line-height: 1.45;
+  }
+
+  /* Segmented controls */
+  #upload-dialog .mode-switch {
+    background: transparent;
+    border: 1px solid #333333;
+    border-radius: 10px;
+    padding: 3px;
+    gap: 4px;
+  }
+
+  #upload-dialog .mode-seg {
+    height: 44px;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  #upload-dialog .cat-segmented,
+  #edit-dialog .cat-segmented {
+    border: 1px solid #333333;
+    border-radius: 10px;
+    padding: 3px;
+    gap: 4px;
+  }
+
+  #upload-dialog .cat-seg > span,
+  #edit-dialog .cat-seg > span {
+    height: 42px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .mode-seg:active:not(.active):not(:disabled),
+  .cat-seg input:not(:checked):not(:disabled) + span:active {
+    background: #262626;
+  }
+
+  .mode-seg:focus-visible {
+    outline: 2px solid #d4cdbd;
+    outline-offset: 2px;
+  }
+
+  .mode-seg:disabled,
+  .cat-seg input:disabled + span {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Carousel row */
+  #upload-dialog .switch-row,
+  #edit-dialog .switch-row {
+    min-height: 52px;
+    height: auto;
+    padding: 0 14px;
+    border: 1px solid #333333;
+    border-radius: 8px;
+    background: transparent;
+    font-size: 14px;
+    color: #e8e2d4;
+  }
+
+  #upload-dialog .dm-checkbox,
+  #edit-dialog .dm-checkbox {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background-size: 15px 15px;
+  }
+
+  /* Upload zones */
+  .drop-empty-desktop,
+  .drop-empty-icon,
+  .preview-ready-label {
+    display: none;
+  }
+
+  .drop-empty-mobile {
+    display: block;
+    font-size: 15px;
+    font-weight: 500;
+    color: #e8e2d4;
+  }
+
+  .drop-empty-mobile.hint {
+    font-size: 12px;
+    font-weight: 400;
+    color: #a19c91;
+  }
+
+  #upload-dialog .drop-empty {
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  #upload-dialog .upload-stage {
+    flex: none;
+    height: 136px;
+    min-height: 136px;
+    max-height: 136px;
+    border: 1px dashed #555555;
+    border-radius: 10px;
+    background: #141414;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 120ms ease-out, background-color 120ms ease-out;
+  }
+
+  #upload-dialog .upload-stage.has-file {
+    border-style: solid;
+    border-color: #333333;
+    background: #0a0a0a;
+    height: auto;
+    min-height: 136px;
+    max-height: none;
+  }
+
+  #upload-dialog .upload-stage.is-error {
+    border-color: #e58a7f;
+  }
+
+  #upload-dialog .upload-video-stack {
+    gap: 14px;
+  }
+
+  #upload-dialog .upload-stage--compact {
+    height: 132px;
+    min-height: 132px;
+    max-height: 132px;
+  }
+
+  #upload-dialog .upload-stage--poster {
+    height: 64px;
+    min-height: 64px;
+    max-height: 64px;
+  }
+
+  #upload-dialog .upload-stage--poster.has-file {
+    height: auto;
+    min-height: 64px;
+    max-height: none;
+  }
+
+  @media (hover: hover) {
+    #upload-dialog .upload-stage:not(.has-file):hover {
+      border-color: #888888;
+    }
+  }
+
+  #upload-dialog .upload-stage:not(.has-file):active {
+    background: #1a1a1a;
+  }
+
+  #upload-dialog .upload-stage:focus-within {
+    outline: 2px solid #d4cdbd;
+    outline-offset: 2px;
+  }
+
+  /* Selected file preview on mobile */
+  #upload-dialog .preview-stage {
+    display: flex;
+    flex-direction: column;
+    background: #0a0a0a;
+    animation: dm-preview-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  #upload-dialog .preview-stage img,
+  #upload-dialog .preview-stage video {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 148px;
+    object-fit: contain;
+    background: #0a0a0a;
+  }
+
+  #upload-dialog .upload-stage--poster .preview-stage {
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 10px;
+    gap: 10px;
+  }
+
+  #upload-dialog .upload-stage--poster .preview-stage img {
+    width: 48px;
+    height: 48px;
+    flex: none;
+    border-radius: 6px;
+    object-fit: cover;
+  }
+
+  #upload-dialog .preview-pill {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    background: #141414;
+    border-top: 1px solid #262626;
+    border-radius: 0;
+    gap: 8px;
+  }
+
+  #upload-dialog .upload-stage--poster .preview-pill {
+    padding: 0;
+    background: transparent;
+    border-top: 0;
+  }
+
+  .preview-size-label {
+    display: inline;
+    margin-left: 6px;
+    color: #a19c91;
+  }
+
+  #upload-dialog .preview-pill-name {
+    font-size: 12px;
+    color: #e8e2d4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #upload-dialog .btn-pill-replace,
+  #upload-dialog .btn-pill-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    min-width: 44px;
+    padding: 0 12px;
+    border: 1px solid #444444;
+    border-radius: 8px;
+    background: #111111;
+    color: #e8e2d4;
+    font-size: 13px;
+    flex: none;
+  }
+
+  #upload-dialog .btn-pill-remove {
+    color: #e58a7f;
+    border-color: #4a2c29;
+    background: transparent;
+  }
+
+  /* Inline errors */
+  .inline-field-error {
+    margin: 6px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #e58a7f;
+    animation: dm-fade-up 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .dm-submit-error:not(:empty) {
+    display: block;
+    margin: 0 0 4px;
+    width: 100%;
+    text-align: center;
+  }
+
+  /* Body panel swap fade */
+  #upload-dialog .upload-stage-wrap:not([hidden]),
+  #upload-dialog .upload-video-stack:not([hidden]),
+  #upload-dialog .photo-only:not([hidden]),
+  #upload-dialog .video-only:not([hidden]) {
+    animation: dm-panel-in 160ms ease-out;
+  }
+
+  /* Edit preview frame */
+  #edit-dialog .edit-preview-frame {
+    height: 200px;
+    min-height: 200px;
+    max-height: 200px;
+    background: #0a0a0a;
+    border-radius: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #edit-dialog .edit-preview-frame img,
+  #edit-dialog .edit-preview-frame video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transition: opacity 180ms ease;
+  }
+
+  #edit-dialog .edit-preview-frame.is-crossfading img,
+  #edit-dialog .edit-preview-frame.is-crossfading video,
+  #edit-dialog .dm-fields-col.is-crossfading {
+    opacity: 0;
+  }
+
+  #edit-dialog .dm-fields-col {
+    transition: opacity 180ms ease;
+  }
+
+  #edit-dialog .edit-nav-arrow {
+    top: 78px;
+    transform: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #1c1c1c;
+    color: #e8e2d4;
+    border: 0;
+    transition: background-color 120ms ease-out, transform 120ms ease-out, opacity 120ms ease-out;
+  }
+
+  #edit-dialog .edit-nav-arrow--prev { left: 12px; }
+  #edit-dialog .edit-nav-arrow--next { right: 12px; }
+
+  #edit-dialog .edit-nav-arrow[hidden] {
+    display: inline-flex !important;
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  #edit-dialog .edit-nav-arrow:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  @media (hover: hover) {
+    #edit-dialog .edit-nav-arrow:hover:not(:disabled) {
+      background: #262626;
+    }
+  }
+
+  #edit-dialog .edit-nav-arrow:active:not(:disabled) {
+    transform: scale(0.94);
+    background: #262626;
+  }
+
+  #edit-dialog .edit-nav-arrow:focus-visible {
+    outline: 2px solid #d4cdbd;
+    outline-offset: 2px;
+  }
+
+  #edit-dialog .edit-replace-wrap {
+    right: 8px;
+    bottom: 8px;
+  }
+
+  #edit-dialog .btn-replace-overlay {
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid #555555;
+    border-radius: 8px;
+    background: #111111;
+    color: #e8e2d4;
+    font-size: 13px;
+  }
+
+  #edit-aspect-hint {
+    display: block;
+    margin-top: 6px;
+    font-size: 11px;
+    color: #a19c91;
+  }
+
+  #edit-dialog .edit-skeleton:not([hidden]) {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: #1c1c1c;
+    z-index: 2;
+    animation: dm-pulse 1.2s ease-in-out infinite;
+  }
+
+  #edit-dialog.is-loading .dm-input,
+  #edit-dialog.is-loading .cat-segmented,
+  #edit-dialog.is-loading .switch-row {
+    background: #1c1c1c;
+    color: transparent;
+    border-color: transparent;
+    animation: dm-pulse 1.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  #edit-dialog .edit-preview-error:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    position: absolute;
+    inset: 0;
+    background: #0a0a0a;
+    color: #a19c91;
+    font-size: 13px;
+    z-index: 3;
+  }
+
+  .btn-preview-retry {
+    height: 44px;
+    padding: 0 18px;
+    border-color: #555555;
+    color: #e8e2d4;
+  }
+
+  /* Shared fixed footers */
+  #upload-dialog .dm-dialog-footer,
+  #edit-dialog .dm-dialog-footer {
+    position: relative;
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+    border-top: 1px solid #262626;
+    background: #111111;
+  }
+
+  #upload-status-hint,
+  #btn-close-upload-modal,
+  #edit-dirty-hint,
+  #edit-cancel-btn {
+    display: none;
+  }
+
+  #upload-dialog .dm-footer-actions {
+    width: 100%;
+    display: flex;
+    gap: 10px;
+  }
+
+  #upload-dialog #submit-btn {
+    width: 100%;
+    height: 52px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  #edit-dialog .dm-footer-actions {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+  }
+
+  #edit-dialog #edit-delete-btn {
+    flex: none;
+    height: 52px;
+    padding: 0 20px;
+    border: 1px solid #4a2c29;
+    border-radius: 10px;
+    background: transparent;
+    color: #e58a7f;
+    font-size: 15px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #edit-dialog #edit-submit-btn {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 52px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .upload-progress-bar:not([hidden]) {
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -1px;
+    height: 2px;
+    background: #262626;
+    overflow: hidden;
+  }
+
+  .upload-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: #d4cdbd;
+    transition: width 200ms linear;
+  }
+
+  /* Primary / Secondary / Danger interaction states */
+  .btn-primary:not(:disabled) {
+    background: #d4cdbd;
+    color: #141414;
+    transition: background-color 120ms ease-out, transform 120ms ease-out;
+  }
+
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled) {
+      background: #dfd9cb;
+    }
+    .btn-ghost:hover:not(:disabled) {
+      border-color: #666666;
+    }
+    #edit-delete-btn:hover:not(:disabled) {
+      background: #231716;
+    }
+  }
+
+  .btn-primary:active:not(:disabled) {
+    transform: scale(0.98);
+    background: #c4bdad;
+  }
+
+  .btn-primary:focus-visible {
+    outline: 2px solid #e8e2d4;
+    outline-offset: 2px;
+  }
+
+  .btn-primary:disabled {
+    background: #242424;
+    color: #8d897f;
+    border: 1px solid #333333;
+  }
+
+  .btn-ghost:active:not(:disabled),
+  .utility-action-btn:active:not(:disabled) {
+    transform: scale(0.98);
+    background: #222222;
+  }
+
+  .btn-ghost:focus-visible,
+  .utility-action-btn:focus-visible {
+    outline: 2px solid #d4cdbd;
+    outline-offset: 2px;
+  }
+
+  #edit-delete-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  #edit-delete-btn:focus-visible {
+    outline: 2px solid #e58a7f;
+    outline-offset: 2px;
+  }
+
+  #edit-delete-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Utilities Bottom Sheet */
+  dialog#utilities-dialog.dm-dialog {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 90dvh;
+    margin: 0;
+    padding: 10px 16px calc(24px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid #333333;
+    border-radius: 20px 20px 0 0;
+    background: #131313;
+    color: #e8e2d4;
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: none;
+    transform: translateY(100%);
+    opacity: 1;
+    transition:
+      transform 220ms cubic-bezier(0.4, 0, 1, 1),
+      display 220ms allow-discrete,
+      overlay 220ms allow-discrete;
+  }
+
+  dialog#utilities-dialog.dm-dialog[open] {
+    display: flex;
+    transform: translateY(0);
+    transition:
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      display 320ms allow-discrete,
+      overlay 320ms allow-discrete;
+  }
+
+  dialog#utilities-dialog.dm-dialog.is-dragging {
+    transition: none;
+  }
+
+  @starting-style {
+    dialog#utilities-dialog.dm-dialog[open] {
+      transform: translateY(100%);
+    }
+  }
+
+  dialog#utilities-dialog.dm-dialog::backdrop {
+    background: #070707;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    opacity: 0;
+    transition:
+      opacity 200ms ease,
+      display 200ms allow-discrete,
+      overlay 200ms allow-discrete;
+  }
+
+  dialog#utilities-dialog.dm-dialog[open]::backdrop {
+    opacity: 0.92;
+  }
+
+  @starting-style {
+    dialog#utilities-dialog.dm-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  .sheet-drag-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .sheet-drag-handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: #555555;
+    margin: 0 auto;
+    pointer-events: none;
+  }
+
+  #utilities-dialog .dm-dialog-header {
+    padding: 0;
+  }
+
+  #utilities-dialog .dm-dialog-title {
+    font-size: 18px;
+    font-weight: 500;
+    color: #e8e2d4;
+  }
+
+  #utilities-dialog .utilities-list {
+    padding: 0;
+    gap: 12px;
+  }
+
+  #utilities-dialog .utility-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+    border-radius: 12px;
+    border: 1px solid #2c2c2c;
+    background: #181818;
+    gap: 10px;
+  }
+
+  #utilities-dialog .utility-copy {
+    gap: 8px;
+  }
+
+  #utilities-dialog .utility-heading {
+    font-size: 15px;
+    font-weight: 500;
+    color: #e8e2d4;
+  }
+
+  #utilities-dialog .utility-desc {
+    font-size: 13px;
+    line-height: 1.55;
+    color: #a19c91;
+  }
+
+  #utilities-dialog .utility-status {
+    font-size: 11px;
+    color: #a19c91;
+    animation: dm-fade-up 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  #utilities-dialog .utility-status.done {
+    color: #a8c69f;
+  }
+
+  #utilities-dialog .utility-status.error {
+    color: #e58a7f;
+  }
+
+  #utilities-dialog .utility-action-btn {
+    width: 100%;
+    height: 52px;
+    border: 1px solid #444444;
+    border-radius: 10px;
+    background: transparent;
+    color: #e8e2d4;
+    font-size: 14px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  #utilities-dialog .dm-dialog-footer {
+    padding: 0;
+    border-top: 0;
+  }
+
+  #utilities-dialog #btn-close-utilities-modal {
+    width: 100%;
+    height: 52px;
+    border: 0;
+    border-radius: 10px;
+    background: #242424;
+    color: #e8e2d4;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  @media (hover: hover) {
+    #utilities-dialog #btn-close-utilities-modal:hover:not(:disabled) {
+      background: #2c2c2c;
+    }
+  }
+
+  #utilities-dialog #btn-close-utilities-modal:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  /* Confirmation dialogs (delete + discard) */
+  dialog#confirm-dialog.dm-dialog,
+  dialog#discard-dialog.dm-dialog {
+    width: calc(100vw - 32px);
+    max-width: 320px;
+    padding: 20px;
+    border: 1px solid #333333;
+    border-radius: 14px;
+    background: #181818;
+    color: #e8e2d4;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    opacity: 0;
+    transform: scale(0.96);
+    transition:
+      opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      display 180ms allow-discrete,
+      overlay 180ms allow-discrete;
+  }
+
+  dialog#confirm-dialog.dm-dialog[open],
+  dialog#discard-dialog.dm-dialog[open] {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  @starting-style {
+    dialog#confirm-dialog.dm-dialog[open],
+    dialog#discard-dialog.dm-dialog[open] {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+
+  dialog#confirm-dialog.dm-dialog::backdrop,
+  dialog#discard-dialog.dm-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .confirm-title-desktop,
+  .confirm-warning-desktop,
+  .confirm-cancel-desktop,
+  #confirm-dialog .confirm-preview-card {
+    display: none;
+  }
+
+  .confirm-title-mobile,
+  .confirm-warning-mobile,
+  .confirm-cancel-mobile {
+    display: inline;
+  }
+
+  .confirm-title-mobile {
+    display: block;
+  }
+
+  #confirm-dialog .dm-dialog-header,
+  #discard-dialog .dm-dialog-header {
+    padding: 0 0 8px;
+  }
+
+  #confirm-dialog .dm-dialog-title,
+  #discard-dialog .dm-dialog-title {
+    font-size: 16px;
+    font-weight: 500;
+    color: #e8e2d4;
+  }
+
+  #confirm-dialog .confirm-body {
+    padding: 0 0 18px;
+    gap: 8px;
+  }
+
+  #confirm-dialog .confirm-warning {
+    font-size: 13px;
+    color: #a19c91;
+  }
+
+  #discard-dialog .dm-dialog-footer {
+    padding-top: 10px;
+  }
+
+  #confirm-dialog .dm-dialog-footer,
+  #discard-dialog .dm-dialog-footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 0;
+  }
+
+  #confirm-dialog .dm-dialog-footer button,
+  #discard-dialog .dm-dialog-footer button {
+    width: 100%;
+    height: 48px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  #btn-confirm-delete,
+  #btn-discard-changes {
+    background: transparent;
+    border: 1px solid #4a2c29;
+    color: #e58a7f;
+  }
+
+  /* Toasts */
+  .toast-region {
+    left: 16px;
+    right: 16px;
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+  }
+
+  .toast-card {
+    background: #1c1c1c;
+    border: 1px solid #333333;
+    border-radius: 10px;
+    font-size: 13px;
+    animation: dm-toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .toast-card.is-leaving {
+    animation: dm-toast-out 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .seg-indicator,
+  .mode-seg,
+  .cat-seg > span,
+  .dm-checkbox,
+  .switch-row,
+  dialog#upload-dialog.dm-dialog,
+  dialog#edit-dialog.dm-dialog,
+  dialog#utilities-dialog.dm-dialog,
+  dialog#utilities-dialog.dm-dialog::backdrop,
+  dialog#confirm-dialog.dm-dialog,
+  dialog#discard-dialog.dm-dialog,
+  .upload-progress-fill,
+  .toast-card {
+    transition: opacity 100ms linear !important;
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .btn-spinner {
+    display: none !important;
+  }
+
+  #edit-dialog .edit-skeleton:not([hidden]),
+  #edit-dialog.is-loading .dm-input,
+  #edit-dialog.is-loading .cat-segmented,
+  #edit-dialog.is-loading .switch-row {
+    animation: none !important;
+    opacity: 0.7;
+  }
+
+  #upload-dialog .upload-stage-wrap:not([hidden]),
+  #upload-dialog .upload-video-stack:not([hidden]),
+  #upload-dialog .photo-only:not([hidden]),
+  #upload-dialog .video-only:not([hidden]),
+  .inline-field-error {
+    animation: dm-panel-in 100ms linear !important;
   }
 }

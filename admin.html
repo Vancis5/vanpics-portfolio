@@ -33,6 +33,7 @@
 </head>
 <body style="visibility: hidden;">
   <div class="admin-shell">
+    <div class="admin-scroll" id="admin-scroll">
     <header class="admin-header">
       <div class="brand-lockup">
         <span class="brand-wordmark">vanpics&nbsp;<i>darkroom</i></span>
@@ -130,6 +131,7 @@
     <main id="items-container" class="catalog-root">
       <p class="catalog-status-msg">loading active archives...</p>
     </main>
+    </div>
 
     <div class="mobile-bottom-dock" id="mobile-bottom-dock">
       <div class="mobile-dock-fade" aria-hidden="true"></div>
@@ -149,63 +151,88 @@
   <dialog id="upload-dialog" class="dm-dialog dm-dialog--wide" closedby="any" aria-labelledby="upload-dialog-title">
     <div class="dm-dialog-header">
       <h1 id="upload-dialog-title" class="dm-dialog-title">catalog new media</h1>
+      <button type="button" class="dm-dialog-close" id="btn-x-upload-modal" aria-label="close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </div>
 
     <form id="cms-form" class="dm-dialog-form" novalidate>
       <div class="dm-dialog-columns">
         <div class="dm-media-col">
           <div class="mode-switch" role="group" aria-label="media type">
+            <span class="seg-indicator" aria-hidden="true"></span>
             <button type="button" class="mode-seg active" id="tab-photo" aria-pressed="true">photo</button>
             <button type="button" class="mode-seg" id="tab-video" aria-pressed="false">video</button>
           </div>
 
-          <div class="upload-stage" id="drop-zone-photo">
-            <input type="file" id="file-input-photo" accept="image/*" class="sr-file-input">
-            <div class="drop-empty" id="drop-empty-photo">
-              <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg>
-              <span>drag photo here or click to browse</span>
-              <span class="hint">supports jpeg, png, webp</span>
-            </div>
-            <div class="preview-stage" id="preview-container-photo" hidden>
-              <img id="image-preview-photo" src="" alt="photo preview">
-              <div class="preview-pill">
-                <span class="preview-pill-name"><span id="upload-photo-filename"></span> <span class="hint">ready</span></span>
-                <button type="button" class="btn-ghost btn-pill-replace" id="remove-btn-photo">replace</button>
+          <div class="upload-stage-wrap" id="drop-wrap-photo">
+            <div class="upload-stage" id="drop-zone-photo">
+              <input type="file" id="file-input-photo" accept="image/*" class="sr-file-input" aria-describedby="upload-photo-error">
+              <div class="drop-empty" id="drop-empty-photo">
+                <svg class="drop-empty-icon" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg>
+                <span class="drop-empty-desktop">drag photo here or click to browse</span>
+                <span class="drop-empty-mobile">tap to choose a photo</span>
+                <span class="hint drop-empty-desktop">supports jpeg, png, webp</span>
+                <span class="hint drop-empty-mobile">jpeg, png, webp</span>
+              </div>
+              <div class="preview-stage" id="preview-container-photo" hidden>
+                <img id="image-preview-photo" src="" alt="photo preview">
+                <div class="preview-pill">
+                  <span class="preview-pill-name"><span id="upload-photo-filename"></span> <span class="hint preview-ready-label">ready</span><span class="hint preview-size-label" id="upload-photo-filesize"></span></span>
+                  <div class="preview-pill-actions">
+                    <button type="button" class="btn-ghost btn-pill-replace" id="remove-btn-photo">replace</button>
+                    <button type="button" class="btn-ghost btn-pill-remove" id="clear-btn-photo">remove</button>
+                  </div>
+                </div>
               </div>
             </div>
             <p class="inline-field-error" id="upload-photo-error" role="alert"></p>
           </div>
 
           <div class="upload-video-stack" id="drop-zone-video-grid" hidden>
-            <div class="upload-stage upload-stage--compact" id="drop-zone-video">
-              <input type="file" id="file-input-video" accept="video/mp4,video/webm,video/quicktime" class="sr-file-input">
-              <div class="drop-empty" id="drop-empty-video">
-                <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z"/></svg>
-                <span>drag mp4 / webm / mov</span>
-              </div>
-              <div class="preview-stage" id="preview-container-video" hidden>
-                <video id="video-preview" muted loop playsinline></video>
-                <div class="video-center-play" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="#e9e5dc"><path d="M8 5v14l11-7z"/></svg>
+            <div class="upload-stage-wrap">
+              <div class="upload-stage upload-stage--compact" id="drop-zone-video">
+                <input type="file" id="file-input-video" accept="video/mp4,video/webm,video/quicktime" class="sr-file-input" aria-describedby="upload-video-error">
+                <div class="drop-empty" id="drop-empty-video">
+                  <svg class="drop-empty-icon" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z"/></svg>
+                  <span class="drop-empty-desktop">drag mp4 / webm / mov</span>
+                  <span class="drop-empty-mobile">tap to choose a video</span>
+                  <span class="hint drop-empty-mobile">mp4, webm, mov</span>
                 </div>
-                <div class="preview-pill">
-                  <span class="preview-pill-name"><span id="upload-video-filename"></span> <span class="hint">video</span></span>
-                  <button type="button" class="btn-ghost btn-pill-replace" id="remove-btn-video">replace</button>
+                <div class="preview-stage" id="preview-container-video" hidden>
+                  <video id="video-preview" muted loop playsinline></video>
+                  <div class="video-center-play" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="#e9e5dc"><path d="M8 5v14l11-7z"/></svg>
+                  </div>
+                  <div class="preview-pill">
+                    <span class="preview-pill-name"><span id="upload-video-filename"></span> <span class="hint preview-ready-label">video</span><span class="hint preview-size-label" id="upload-video-filesize"></span></span>
+                    <div class="preview-pill-actions">
+                      <button type="button" class="btn-ghost btn-pill-replace" id="remove-btn-video">replace</button>
+                      <button type="button" class="btn-ghost btn-pill-remove" id="clear-btn-video">remove</button>
+                    </div>
+                  </div>
                 </div>
               </div>
               <p class="inline-field-error" id="upload-video-error" role="alert"></p>
             </div>
 
-            <div class="upload-stage upload-stage--poster" id="drop-zone-poster">
-              <input type="file" id="file-input-poster" accept="image/*" class="sr-file-input">
-              <div class="drop-empty" id="drop-empty-poster">
-                <span>drag poster image (optional)</span>
-              </div>
-              <div class="preview-stage" id="preview-container-poster" hidden>
-                <img id="image-preview-poster" src="" alt="poster preview">
-                <div class="preview-pill">
-                  <span class="preview-pill-name"><span id="upload-poster-filename"></span> <span class="hint">poster</span></span>
-                  <button type="button" class="btn-ghost btn-pill-replace" id="remove-btn-poster">replace</button>
+            <div class="upload-stage-wrap">
+              <div class="upload-stage upload-stage--poster" id="drop-zone-poster">
+                <input type="file" id="file-input-poster" accept="image/*" class="sr-file-input" aria-describedby="upload-poster-error">
+                <div class="drop-empty" id="drop-empty-poster">
+                  <span class="drop-empty-desktop">drag poster image (optional)</span>
+                  <span class="drop-empty-mobile">add poster image</span>
+                  <span class="hint drop-empty-mobile">optional</span>
+                </div>
+                <div class="preview-stage" id="preview-container-poster" hidden>
+                  <img id="image-preview-poster" src="" alt="poster preview">
+                  <div class="preview-pill">
+                    <span class="preview-pill-name"><span id="upload-poster-filename"></span> <span class="hint preview-ready-label">poster</span></span>
+                    <div class="preview-pill-actions">
+                      <button type="button" class="btn-ghost btn-pill-replace" id="remove-btn-poster">replace</button>
+                      <button type="button" class="btn-ghost btn-pill-remove" id="clear-btn-poster">remove</button>
+                    </div>
+                  </div>
                 </div>
               </div>
               <p class="inline-field-error" id="upload-poster-error" role="alert"></p>
@@ -219,19 +246,22 @@
             <input class="dm-input" type="text" id="title" placeholder="untitled">
           </div>
 
-          <div class="dm-field">
-            <label class="dm-label" for="date">capture date</label>
-            <input class="dm-input" type="text" id="date" placeholder="mm / dd / yyyy">
-          </div>
+          <div class="dm-field-row dm-field--full">
+            <div class="dm-field">
+              <label class="dm-label" for="date">capture date</label>
+              <input class="dm-input" type="text" id="date" placeholder="mm/dd/yyyy">
+            </div>
 
-          <div class="dm-field">
-            <label class="dm-label" for="location">location</label>
-            <input class="dm-input" type="text" id="location" placeholder="where was this">
+            <div class="dm-field">
+              <label class="dm-label" for="location">location</label>
+              <input class="dm-input" type="text" id="location" placeholder="where was this">
+            </div>
           </div>
 
           <div class="dm-field dm-field--full photo-only">
             <span class="dm-label" id="upload-cat-label">category</span>
             <div class="cat-segmented" role="radiogroup" aria-labelledby="upload-cat-label">
+              <span class="seg-indicator" aria-hidden="true"></span>
               <label class="cat-seg">
                 <input type="radio" name="upload-category" id="upload-cat-photographs" value="" class="sr-only" checked>
                 <span>photographs</span>
@@ -263,10 +293,15 @@
       </div>
 
       <div class="dm-dialog-footer">
+        <div class="upload-progress-bar" id="upload-progress-bar" hidden aria-hidden="true">
+          <div class="upload-progress-fill" id="upload-progress-fill"></div>
+        </div>
+        <p class="inline-field-error dm-submit-error" id="upload-submit-error" role="alert"></p>
         <span class="hint" id="upload-status-hint">no file selected</span>
         <div class="dm-footer-actions">
           <button type="button" class="btn-ghost" id="btn-close-upload-modal">cancel</button>
           <button type="submit" class="btn-primary" id="submit-btn" disabled>
+            <span class="btn-spinner" aria-hidden="true" hidden></span>
             <span id="submit-btn-text">upload</span>
           </button>
         </div>
@@ -278,25 +313,34 @@
   <dialog id="edit-dialog" class="dm-dialog dm-dialog--wide" closedby="any" aria-labelledby="edit-dialog-title">
     <div class="dm-dialog-header">
       <h1 id="edit-dialog-title" class="dm-dialog-title">edit asset details</h1>
+      <button type="button" class="dm-dialog-close" id="btn-x-edit-modal" aria-label="close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </div>
 
     <form id="edit-cms-form" class="dm-dialog-form" novalidate>
       <div class="dm-dialog-columns">
         <div class="dm-media-col">
-          <div class="edit-preview-frame">
+          <div class="edit-preview-frame" id="edit-preview-frame">
+            <div class="edit-skeleton" id="edit-preview-skeleton" hidden aria-hidden="true"></div>
             <img id="edit-media-preview-img" src="" alt="asset preview">
             <video id="edit-media-preview-video" controls playsinline muted hidden></video>
 
-            <button type="button" class="edit-nav-arrow edit-nav-arrow--prev" id="btn-edit-prev" aria-label="previous media">
+            <div class="edit-preview-error" id="edit-preview-error" hidden>
+              <span>couldn't load image</span>
+              <button type="button" class="btn-ghost btn-preview-retry" id="edit-preview-retry">retry</button>
+            </div>
+
+            <button type="button" class="edit-nav-arrow edit-nav-arrow--prev" id="btn-edit-prev" aria-label="previous">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
             </button>
-            <button type="button" class="edit-nav-arrow edit-nav-arrow--next" id="btn-edit-next" aria-label="next media">
+            <button type="button" class="edit-nav-arrow edit-nav-arrow--next" id="btn-edit-next" aria-label="next">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
             </button>
 
             <div class="edit-replace-wrap edit-photo-only">
               <button type="button" class="btn-ghost btn-replace-overlay" id="edit-replace-trigger">replace image</button>
-              <input type="file" id="edit-photo-file-input" accept="image/*" class="sr-file-input">
+              <input type="file" id="edit-photo-file-input" accept="image/*" class="sr-file-input" aria-describedby="edit-replace-error">
             </div>
           </div>
           <span class="hint" id="edit-aspect-hint">aspect ratio —, set automatically</span>
@@ -310,19 +354,22 @@
             <input class="dm-input" type="text" id="edit-title" placeholder="untitled">
           </div>
 
-          <div class="dm-field">
-            <label class="dm-label" for="edit-date">capture date</label>
-            <input class="dm-input" type="text" id="edit-date">
-          </div>
+          <div class="dm-field-row dm-field--full">
+            <div class="dm-field">
+              <label class="dm-label" for="edit-date">capture date</label>
+              <input class="dm-input" type="text" id="edit-date" placeholder="mm/dd/yyyy">
+            </div>
 
-          <div class="dm-field">
-            <label class="dm-label" for="edit-location">location</label>
-            <input class="dm-input" type="text" id="edit-location">
+            <div class="dm-field">
+              <label class="dm-label" for="edit-location">location</label>
+              <input class="dm-input" type="text" id="edit-location" placeholder="where was this">
+            </div>
           </div>
 
           <div class="dm-field dm-field--full edit-photo-only">
             <span class="dm-label" id="edit-cat-label">category</span>
             <div class="cat-segmented" role="radiogroup" aria-labelledby="edit-cat-label">
+              <span class="seg-indicator" aria-hidden="true"></span>
               <label class="cat-seg">
                 <input type="radio" name="edit-category" id="edit-cat-photographs" value="" class="sr-only" checked>
                 <span>photographs</span>
@@ -336,7 +383,7 @@
 
           <div class="dm-field dm-field--full edit-video-only" hidden>
             <label class="dm-label" for="edit-music">soundtrack / music info</label>
-            <input class="dm-input" type="text" id="edit-music">
+            <input class="dm-input" type="text" id="edit-music" placeholder="track, artist">
           </div>
 
           <div class="dm-field dm-field--full">
@@ -354,11 +401,15 @@
       </div>
 
       <div class="dm-dialog-footer">
+        <p class="inline-field-error dm-submit-error" id="edit-submit-error" role="alert"></p>
         <button type="button" class="btn-danger-text" id="edit-delete-btn">delete</button>
         <div class="dm-footer-actions">
           <span class="hint" id="edit-dirty-hint">no changes yet</span>
           <button type="button" class="btn-ghost" id="edit-cancel-btn">cancel</button>
-          <button type="submit" class="btn-primary" id="edit-submit-btn" disabled>save changes</button>
+          <button type="submit" class="btn-primary" id="edit-submit-btn" disabled>
+            <span class="btn-spinner" aria-hidden="true" hidden></span>
+            <span id="edit-submit-btn-text">save changes</span>
+          </button>
         </div>
       </div>
     </form>
@@ -367,7 +418,8 @@
   <!-- DELETE CONFIRMATION DIALOG -->
   <dialog id="confirm-dialog" class="dm-dialog dm-dialog--compact" closedby="any" aria-labelledby="confirm-dialog-title">
     <div class="dm-dialog-header">
-      <h1 id="confirm-dialog-title" class="dm-dialog-title">delete this media?</h1>
+      <h1 id="confirm-dialog-title" class="dm-dialog-title confirm-title-desktop">delete this media?</h1>
+      <h1 class="dm-dialog-title confirm-title-mobile">delete this asset?</h1>
     </div>
 
     <div class="confirm-body">
@@ -379,19 +431,41 @@
           <span class="confirm-sub-text" id="confirm-date-preview"></span>
         </div>
       </div>
-      <p class="confirm-warning">this removes it from your archive. it can't be undone</p>
+      <p class="confirm-warning confirm-warning-desktop">this removes it from your archive. it can't be undone</p>
+      <p class="confirm-warning confirm-warning-mobile">this can't be undone.</p>
+      <p class="inline-field-error" id="confirm-delete-error" role="alert"></p>
     </div>
 
     <div class="dm-dialog-footer dm-dialog-footer--end">
-      <button type="button" class="btn-ghost" id="btn-cancel-delete" autofocus>cancel</button>
-      <button type="button" class="btn-danger-solid" id="btn-confirm-delete">delete</button>
+      <button type="button" class="btn-ghost" id="btn-cancel-delete" autofocus>
+        <span class="confirm-cancel-desktop">cancel</span>
+        <span class="confirm-cancel-mobile">keep it</span>
+      </button>
+      <button type="button" class="btn-danger-solid" id="btn-confirm-delete">
+        <span class="btn-spinner" aria-hidden="true" hidden></span>
+        <span id="btn-confirm-delete-text">delete</span>
+      </button>
+    </div>
+  </dialog>
+
+  <!-- UNSAVED CHANGES CONFIRMATION DIALOG -->
+  <dialog id="discard-dialog" class="dm-dialog dm-dialog--compact dm-dialog--confirm" closedby="any" aria-labelledby="discard-dialog-title">
+    <div class="dm-dialog-header">
+      <h1 id="discard-dialog-title" class="dm-dialog-title">discard changes?</h1>
+    </div>
+    <div class="dm-dialog-footer dm-dialog-footer--end">
+      <button type="button" class="btn-ghost" id="btn-keep-editing" autofocus>keep editing</button>
+      <button type="button" class="btn-danger-solid" id="btn-discard-changes">discard</button>
     </div>
   </dialog>
 
   <!-- SYSTEM UTILITIES DIALOG -->
   <dialog id="utilities-dialog" class="dm-dialog dm-dialog--medium" closedby="any" aria-labelledby="utilities-dialog-title">
-    <div class="dm-dialog-header">
-      <h1 id="utilities-dialog-title" class="dm-dialog-title">system utilities</h1>
+    <div class="sheet-drag-zone" id="utilities-drag-zone">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
+      <div class="dm-dialog-header">
+        <h1 id="utilities-dialog-title" class="dm-dialog-title">system utilities</h1>
+      </div>
     </div>
 
     <div class="utilities-list">
@@ -402,6 +476,7 @@
           <span class="utility-status" id="sort-status-text">not run this session</span>
         </div>
         <button type="button" class="btn-ghost utility-action-btn" id="btn-run-db-sort">
+          <span class="btn-spinner" aria-hidden="true" hidden></span>
           <span id="btn-run-db-sort-text">run sorter</span>
         </button>
       </div>
@@ -413,6 +488,7 @@
           <span class="utility-status" id="purge-status-text">not run this session</span>
         </div>
         <button type="button" class="btn-ghost utility-action-btn" id="btn-purge-cdn-cache">
+          <span class="btn-spinner" aria-hidden="true" hidden></span>
           <span id="btn-purge-cdn-cache-text">purge cache</span>
         </button>
       </div>
