@@ -56,9 +56,11 @@ function clearTimer(entry: ToastEntry) {
   }
 }
 
+import { isMobileModalView } from './ui.js';
+
 function getDuration(type: ToastType): number {
-  if (type === 'success') return 4000;
-  if (type === 'info') return 5000;
+  if (type === 'success') return isMobileModalView() ? 3000 : 4000;
+  if (type === 'info') return isMobileModalView() ? 3000 : 5000;
   return 0;
 }
 
@@ -98,7 +100,12 @@ export function dismissToast(key: string) {
   if (!entry) return;
   clearTimer(entry);
   entries.delete(key);
-  entry.el.remove();
+  if (isMobileModalView()) {
+    entry.el.classList.add('is-leaving');
+    setTimeout(() => entry.el.remove(), 170);
+  } else {
+    entry.el.remove();
+  }
 }
 
 function evictOverflow() {

@@ -1,26 +1,56 @@
 export function initAdminScrollbar(): void {
   const track = document.getElementById('custom-scrollbar');
   const thumb = document.getElementById('custom-scrollbar-thumb');
+  const scrollContainer = document.getElementById('admin-scroll');
+  const itemsContainer = document.getElementById('items-container');
   if (!track || !thumb) return;
 
+  const mobileMq = window.matchMedia('(max-width: 640px)');
   let isDragging = false;
   let startY = 0;
   let startScroll = 0;
 
-  function updateThumb() {
-    const winH = window.innerHeight;
-    const docH = document.documentElement.scrollHeight;
-    const scrollT = window.scrollY || document.documentElement.scrollTop;
+  function getActiveScroller(): HTMLElement | null {
+    return mobileMq.matches && scrollContainer ? scrollContainer : null;
+  }
 
-    if (docH <= winH + 1) {
+  function getMetrics() {
+    const scroller = getActiveScroller();
+    if (scroller) {
+      return {
+        viewH: scroller.clientHeight,
+        contentH: scroller.scrollHeight,
+        scrollT: scroller.scrollTop,
+      };
+    }
+    return {
+      viewH: window.innerHeight,
+      contentH: document.documentElement.scrollHeight,
+      scrollT: window.scrollY || document.documentElement.scrollTop,
+    };
+  }
+
+  function scrollToPos(top: number) {
+    const scroller = getActiveScroller();
+    if (scroller) {
+      scroller.scrollTo({ top, behavior: 'auto' });
+    } else {
+      window.scrollTo({ top, behavior: 'auto' });
+    }
+  }
+
+  function updateThumb() {
+    const { viewH, contentH, scrollT } = getMetrics();
+
+    if (contentH <= viewH + 1) {
       track!.style.display = 'none';
       return;
     }
 
     track!.style.display = 'block';
-    const thumbH = Math.max(36, (winH / docH) * winH);
-    const maxScroll = docH - winH;
-    const thumbY = maxScroll > 0 ? (scrollT / maxScroll) * (winH - thumbH) : 0;
+    const thumbH = Math.max(36, (viewH / contentH) * viewH);
+    const maxScroll = contentH - viewH;
+    const thumbY = maxScroll > 0 ? (scrollT / maxScroll) * (viewH - thumbH) : 0;
 
     thumb!.style.height = `${thumbH}px`;
     thumb!.style.transform = `translate3d(0, ${thumbY}px, 0)`;
@@ -28,23 +58,28 @@ export function initAdminScrollbar(): void {
 
   window.addEventListener('scroll', updateThumb, { passive: true });
   window.addEventListener('resize', updateThumb, { passive: true });
-  new ResizeObserver(updateThumb).observe(document.documentElement);
+  scrollContainer?.addEventListener('scroll', updateThumb, { passive: true });
+  mobileMq.addEventListener('change', updateThumb);
+
+  const ro = new ResizeObserver(updateThumb);
+  ro.observe(document.documentElement);
+  if (scrollContainer) ro.observe(scrollContainer);
+  if (itemsContainer) ro.observe(itemsContainer);
 
   track.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     isDragging = true;
     startY = e.clientY;
-    startScroll = window.scrollY || document.documentElement.scrollTop;
+    startScroll = getMetrics().scrollT;
     track.classList.add('dragging');
     track.setPointerCapture(e.pointerId);
 
     if (e.target !== thumb) {
-      const winH = window.innerHeight;
-      const docH = document.documentElement.scrollHeight;
+      const { viewH, contentH } = getMetrics();
       const thumbH = thumb.offsetHeight;
-      const ratio = Math.max(0, Math.min(1, (e.clientY - thumbH / 2) / (winH - thumbH)));
-      const targetScroll = ratio * (docH - winH);
-      window.scrollTo({ top: targetScroll, behavior: 'auto' });
+      const ratio = Math.max(0, Math.min(1, (e.clientY - thumbH / 2) / (viewH - thumbH)));
+      const targetScroll = ratio * (contentH - viewH);
+      scrollToPos(targetScroll);
       startScroll = targetScroll;
       startY = e.clientY;
     }
@@ -53,15 +88,14 @@ export function initAdminScrollbar(): void {
 
   track.addEventListener('pointermove', (e) => {
     if (!isDragging) return;
-    const winH = window.innerHeight;
-    const docH = document.documentElement.scrollHeight;
+    const { viewH, contentH } = getMetrics();
     const thumbH = thumb.offsetHeight;
-    const maxThumbY = winH - thumbH;
+    const maxThumbY = viewH - thumbH;
     if (maxThumbY <= 0) return;
 
     const deltaY = e.clientY - startY;
-    const scrollDelta = (deltaY / maxThumbY) * (docH - winH);
-    window.scrollTo({ top: startScroll + scrollDelta, behavior: 'auto' });
+    const scrollDelta = (deltaY / maxThumbY) * (contentH - viewH);
+    scrollToPos(startScroll + scrollDelta);
   });
 
   const endDrag = () => {
