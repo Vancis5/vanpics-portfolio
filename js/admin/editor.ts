@@ -1,17 +1,68 @@
 import { unescapeHtml, plaintextToHtml, htmlToPlaintext, PLACEHOLDER_SRC } from './utils.js';
 import { updateArchiveItem, replacePhotoItem, deleteArchiveItem } from './api.js';
 import { resizeImage } from './pipeline.js';
-import { openDialog, closeDialog } from './ui.js';
+import { openDialog, closeDialog, isMobileModalView, confirmDiscardChanges } from './ui.js';
 import { toast } from './toast.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
 
 let currentlyEditingItem: any = null;
 let isDirty = false;
+let isSaving = false;
+let isDeleting = false;
+let originalSnapshot = '';
 let processedEditPhotoBlob: Blob | null = null;
 let processedEditThumbBlob: Blob | null = null;
 let processedEditRawBlob: Blob | null = null;
 let processedEditLbBlob: Blob | null = null;
 let computedEditAspectRatio: number | null = null;
+
+function readEditSnapshot(): string {
+  const title = (document.getElementById('edit-title') as HTMLInputElement | null)?.value ?? '';
+  const date = (document.getElementById('edit-date') as HTMLInputElement | null)?.value ?? '';
+  const location = (document.getElementById('edit-location') as HTMLInputElement | null)?.value ?? '';
+  const desc = (document.getElementById('edit-desc') as HTMLTextAreaElement | null)?.value ?? '';
+  const music = (document.getElementById('edit-music') as HTMLInputElement | null)?.value ?? '';
+  const cat = (document.getElementById('edit-cat-figures') as HTMLInputElement | null)?.checked ? 'figures' : '';
+  const hero = (document.getElementById('edit-hero-slide') as HTMLInputElement | null)?.checked ? '1' : '0';
+  return JSON.stringify([title, date, location, desc, music, cat, hero]);
+}
+
+function syncEditDirty() {
+  const changed = Boolean(processedEditPhotoBlob) || readEditSnapshot() !== originalSnapshot;
+  setDirty(changed);
+}
+
+function setEditCatPill() {
+  const seg = document.querySelector('#edit-dialog .cat-segmented');
+  const fi = document.getElementById('edit-cat-figures') as HTMLInputElement | null;
+  seg?.classList.toggle('is-second', Boolean(fi?.checked));
+}
+
+function setSavingUI(saving: boolean) {
+  isSaving = saving;
+  const form = document.getElementById('edit-cms-form') as HTMLFormElement | null;
+  const submitBtn = document.getElementById('edit-submit-btn') as HTMLButtonElement | null;
+  const submitText = document.getElementById('edit-submit-btn-text');
+  const spinner = submitBtn?.querySelector('.btn-spinner') as HTMLElement | null;
+  const closeX = document.getElementById('btn-x-edit-modal') as HTMLButtonElement | null;
+
+  if (form) {
+    form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>('input, textarea, button').forEach((el) => {
+      if (el === submitBtn) return;
+      el.disabled = saving;
+    });
+  }
+  if (closeX) closeX.disabled = saving;
+  if (saving) {
+    if (submitBtn) submitBtn.disabled = true;
+    if (spinner) spinner.hidden = false;
+    if (submitText) submitText.textContent = 'saving';
+  } else {
+    if (spinner) spinner.hidden = true;
+    if (submitText) submitText.textContent = 'save changes';
+    updateEditNavArrows();
+  }
+}
 
 function setDirty(dirty: boolean) {
   isDirty = dirty;
@@ -86,8 +137,16 @@ export function updateEditNavArrows() {
   }
 
   const idx = cards.findIndex((el) => el.dataset.id == currentlyEditingItem.id && el.dataset.type === currentlyEditingItem.type);
-  if (prevBtn) prevBtn.hidden = idx <= 0;
-  if (nextBtn) nextBtn.hidden = idx === -1 || idx >= cards.length - 1;
+  const isFirst = idx <= 0;
+  const isLast = idx === -1 || idx >= cards.length - 1;
+  if (prevBtn) {
+    prevBtn.hidden = isFirst;
+    prevBtn.disabled = isFirst;
+  }
+  if (nextBtn) {
+    nextBtn.hidden = isLast;
+    nextBtn.disabled = isLast;
+  }
 }
 
 export function openEditModal(type: 'photo' | 'video' | string, id: string | number, archivesList: any[]) {
@@ -104,9 +163,16 @@ export function openEditModal(type: 'photo' | 'video' | string, id: string | num
   const isPhoto = type === 'photo';
   const errEl = document.getElementById('edit-replace-error');
   if (errEl) errEl.textContent = '';
+  const submitErrEl = document.getElementById('edit-submit-error');
+  if (submitErrEl) submitErrEl.textContent = '';
+  const submitText = document.getElementById('edit-submit-btn-text');
+  if (submitText) submitText.textContent = 'save changes';
 
   const imgPreview = document.getElementById('edit-media-preview-img') as HTMLImageElement | null;
   const videoPreview = document.getElementById('edit-media-preview-video') as HTMLVideoElement | null;
+  const skeleton = document.getElementById('edit-preview-skeleton');
+  const previewErr = document.getElementById('edit-preview-error');
+  if (previewErr) previewErr.hidden = true;
 
   if (isPhoto) {
     if (videoPreview) {
@@ -114,10 +180,28 @@ export function openEditModal(type: 'photo' | 'video' | string, id: string | num
       videoPreview.hidden = true;
     }
     if (imgPreview) {
+      const targetSrc = item.src || item.thumb || PLACEHOLDER_SRC;
       imgPreview.hidden = false;
-      imgPreview.src = item.src || item.thumb || PLACEHOLDER_SRC;
+      if (isMobileModalView()) {
+        if (skeleton) skeleton.hidden = false;
+        imgPreview.onload = () => {
+          if (skeleton) skeleton.hidden = true;
+          if (previewErr) previewErr.hidden = true;
+        };
+        imgPreview.onerror = () => {
+          if (skeleton) skeleton.hidden = true;
+          if (previewErr) previewErr.hidden = false;
+        };
+      } else {
+        if (skeleton) skeleton.hidden = true;
+      }
+      imgPreview.src = targetSrc;
+      if (imgPreview.complete && imgPreview.naturalWidth > 0 && skeleton) {
+        skeleton.hidden = true;
+      }
     }
   } else {
+    if (skeleton) skeleton.hidden = true;
     if (imgPreview) imgPreview.hidden = true;
     if (videoPreview) {
       videoPreview.hidden = false;
@@ -143,6 +227,7 @@ export function openEditModal(type: 'photo' | 'video' | string, id: string | num
   const catFiRadio = document.getElementById('edit-cat-figures') as HTMLInputElement | null;
   if (catPhRadio) catPhRadio.checked = !isFi;
   if (catFiRadio) catFiRadio.checked = isFi;
+  setEditCatPill();
 
   const heroOn = Boolean(item.hero_slide || item.heroSlide);
   (document.getElementById('edit-hero-slide') as HTMLInputElement).checked = heroOn;
@@ -156,6 +241,7 @@ export function openEditModal(type: 'photo' | 'video' | string, id: string | num
     el.hidden = isPhoto;
   });
 
+  originalSnapshot = readEditSnapshot();
   setDirty(false);
   updateEditNavArrows();
   openDialog('edit-dialog');
@@ -165,13 +251,16 @@ export function initEditor(options: {
   getArchivesList: () => any[];
   onArchiveUpdated: () => void | Promise<void>;
 }) {
+  const editDialog = document.getElementById('edit-dialog') as HTMLDialogElement | null;
   const editForm = document.getElementById('edit-cms-form') as HTMLFormElement | null;
   const editCancelBtn = document.getElementById('edit-cancel-btn');
+  const editCloseXBtn = document.getElementById('btn-x-edit-modal');
   const editDeleteBtn = document.getElementById('edit-delete-btn');
   const replaceTrigger = document.getElementById('edit-replace-trigger');
   const editFileInput = document.getElementById('edit-photo-file-input') as HTMLInputElement | null;
   const prevBtn = document.getElementById('btn-edit-prev');
   const nextBtn = document.getElementById('btn-edit-next');
+  const retryPreviewBtn = document.getElementById('edit-preview-retry');
   const cancelDeleteBtn = document.getElementById('btn-cancel-delete');
   const confirmDeleteBtn = document.getElementById('btn-confirm-delete') as HTMLButtonElement | null;
 
@@ -180,14 +269,33 @@ export function initEditor(options: {
   const heroInput = document.getElementById('edit-hero-slide') as HTMLInputElement | null;
 
   [catPhRadio, catFiRadio, heroInput].forEach((el) => {
-    el?.addEventListener('change', () => setDirty(true));
+    el?.addEventListener('change', () => {
+      setEditCatPill();
+      syncEditDirty();
+    });
   });
 
   ['edit-title', 'edit-date', 'edit-location', 'edit-desc', 'edit-music'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('input', () => setDirty(true));
+    document.getElementById(id)?.addEventListener('input', () => syncEditDirty());
   });
 
-  replaceTrigger?.addEventListener('click', () => editFileInput?.click());
+  retryPreviewBtn?.addEventListener('click', () => {
+    if (!currentlyEditingItem) return;
+    const imgPreview = document.getElementById('edit-media-preview-img') as HTMLImageElement | null;
+    const skeleton = document.getElementById('edit-preview-skeleton');
+    const previewErr = document.getElementById('edit-preview-error');
+    if (previewErr) previewErr.hidden = true;
+    if (skeleton) skeleton.hidden = false;
+    if (imgPreview) {
+      const base = currentlyEditingItem.src || currentlyEditingItem.thumb || PLACEHOLDER_SRC;
+      imgPreview.src = '';
+      imgPreview.src = base;
+    }
+  });
+
+  replaceTrigger?.addEventListener('click', () => {
+    if (!isSaving) editFileInput?.click();
+  });
 
   editFileInput?.addEventListener('change', () => {
     const file = editFileInput.files?.[0];
@@ -196,28 +304,57 @@ export function initEditor(options: {
     reader.onload = (ev) => {
       const src = ev.target?.result as string;
       const imgPreview = document.getElementById('edit-media-preview-img') as HTMLImageElement | null;
+      const previewErr = document.getElementById('edit-preview-error');
+      if (previewErr) previewErr.hidden = true;
       if (imgPreview && src) imgPreview.src = src;
       if (src) processEditImagePipeline(src);
     };
     reader.readAsDataURL(file);
   });
 
-  editCancelBtn?.addEventListener('click', () => {
+  const requestCloseEdit = async () => {
+    if (isSaving) return;
+    if (isMobileModalView() && isDirty) {
+      const discard = await confirmDiscardChanges();
+      if (!discard) return;
+    }
     closeDialog('edit-dialog');
     clearEditPreview();
     currentlyEditingItem = null;
+  };
+
+  editCancelBtn?.addEventListener('click', requestCloseEdit);
+  editCloseXBtn?.addEventListener('click', requestCloseEdit);
+
+  editDialog?.addEventListener('cancel', (e) => {
+    if (isSaving) {
+      e.preventDefault();
+      return;
+    }
+    if (isMobileModalView() && isDirty) {
+      e.preventDefault();
+      requestCloseEdit();
+    }
   });
 
-  document.getElementById('edit-dialog')?.addEventListener('close', () => {
+  editDialog?.addEventListener('close', () => {
     clearEditPreview();
   });
 
   editDeleteBtn?.addEventListener('click', () => {
-    if (!currentlyEditingItem) return;
+    if (!currentlyEditingItem || isSaving) return;
     const thumb = document.getElementById('confirm-thumb') as HTMLImageElement | null;
     const titleEl = document.getElementById('confirm-title-preview');
     const locEl = document.getElementById('confirm-loc-preview');
     const dateEl = document.getElementById('confirm-date-preview');
+    const errEl = document.getElementById('confirm-delete-error');
+    const confirmText = document.getElementById('btn-confirm-delete-text');
+    const confirmSpinner = confirmDeleteBtn?.querySelector('.btn-spinner') as HTMLElement | null;
+
+    if (errEl) errEl.textContent = '';
+    if (confirmText) confirmText.textContent = 'delete';
+    if (confirmSpinner) confirmSpinner.hidden = true;
+    if (confirmDeleteBtn) confirmDeleteBtn.disabled = false;
 
     const thumbSrc = currentlyEditingItem.type === 'video'
       ? currentlyEditingItem.poster
@@ -231,12 +368,54 @@ export function initEditor(options: {
     openDialog('confirm-dialog');
   });
 
-  cancelDeleteBtn?.addEventListener('click', () => closeDialog('confirm-dialog'));
+  cancelDeleteBtn?.addEventListener('click', () => {
+    if (!isDeleting) closeDialog('confirm-dialog');
+  });
 
   confirmDeleteBtn?.addEventListener('click', async () => {
-    if (!currentlyEditingItem) return;
+    if (!currentlyEditingItem || isDeleting) return;
     const { id, type, title } = currentlyEditingItem;
     const displayTitle = title || 'untitled';
+
+    if (isMobileModalView()) {
+      isDeleting = true;
+      const errEl = document.getElementById('confirm-delete-error');
+      const confirmText = document.getElementById('btn-confirm-delete-text');
+      const confirmSpinner = confirmDeleteBtn.querySelector('.btn-spinner') as HTMLElement | null;
+      if (errEl) errEl.textContent = '';
+      confirmDeleteBtn.disabled = true;
+      if (confirmText) confirmText.textContent = 'deleting';
+      if (confirmSpinner) confirmSpinner.hidden = false;
+
+      try {
+        const token = getAdminToken();
+        const res = await deleteArchiveItem(type, id, token);
+        if (handleUnauthorized(res)) return;
+        const data = await res.json();
+        if (res.ok && data.success) {
+          closeDialog('confirm-dialog');
+          closeDialog('edit-dialog');
+          clearEditPreview();
+          currentlyEditingItem = null;
+          toast({
+            key: `delete-${type}-${id}`,
+            type: 'info',
+            title: 'deleted'
+          });
+          options.onArchiveUpdated();
+        } else {
+          if (errEl) errEl.textContent = "couldn't delete. try again.";
+        }
+      } catch {
+        if (errEl) errEl.textContent = "couldn't delete. try again.";
+      } finally {
+        isDeleting = false;
+        confirmDeleteBtn.disabled = false;
+        if (confirmText) confirmText.textContent = 'delete';
+        if (confirmSpinner) confirmSpinner.hidden = true;
+      }
+      return;
+    }
 
     closeDialog('confirm-dialog');
     closeDialog('edit-dialog');
@@ -283,11 +462,13 @@ export function initEditor(options: {
 
   editForm?.addEventListener('submit', async (e: Event) => {
     e.preventDefault();
-    if (!currentlyEditingItem || !isDirty) return;
+    if (!currentlyEditingItem || !isDirty || isSaving) return;
 
     const item = currentlyEditingItem;
     const { id, type } = item;
     const editSubmitBtn = document.getElementById('edit-submit-btn') as HTMLButtonElement | null;
+    const editSubmitErr = document.getElementById('edit-submit-error');
+    const editSubmitText = document.getElementById('edit-submit-btn-text');
 
     const titleVal = (document.getElementById('edit-title') as HTMLInputElement).value.trim();
     const displayTitle = titleVal || 'untitled';
@@ -314,7 +495,14 @@ export function initEditor(options: {
 
     const executeSave = async () => {
       const token = getAdminToken();
-      if (editSubmitBtn) editSubmitBtn.disabled = true;
+      const mobile = isMobileModalView();
+      if (editSubmitErr) editSubmitErr.textContent = '';
+
+      if (mobile) {
+        setSavingUI(true);
+      } else if (editSubmitBtn) {
+        editSubmitBtn.disabled = true;
+      }
 
       try {
         if (type === 'photo' && editPhotoBlob && editThumbBlob && editRawBlob) {
@@ -326,81 +514,149 @@ export function initEditor(options: {
           fileFormData.append('raw', editRawBlob, 'raw.webp');
           if (editLbBlob) fileFormData.append('lb', editLbBlob, 'lb.webp');
 
-          toast({ key: replaceKey, type: 'progress', title: 'replacing image', name: displayTitle, pct: 0 });
+          if (!mobile) {
+            toast({ key: replaceKey, type: 'progress', title: 'replacing image', name: displayTitle, pct: 0 });
+          }
 
           const fileRes = await replacePhotoItem(id, fileFormData, token, (pct) => {
-            toast({ key: replaceKey, type: 'progress', title: 'replacing image', name: displayTitle, pct });
+            if (!mobile) {
+              toast({ key: replaceKey, type: 'progress', title: 'replacing image', name: displayTitle, pct });
+            }
           });
 
-          if (handleUnauthorized(fileRes)) return;
+          if (handleUnauthorized(fileRes)) {
+            if (mobile) setSavingUI(false);
+            return;
+          }
           if (!fileRes.ok || !fileRes.data?.success) {
-            toast({
-              key: replaceKey,
-              type: 'error',
-              title: 'replace failed',
-              message: fileRes.data?.error || displayTitle,
-              action: { label: 'retry', onClick: executeSave }
-            });
-            if (editSubmitBtn) editSubmitBtn.disabled = false;
+            if (mobile) {
+              setSavingUI(false);
+              if (editSubmitErr) editSubmitErr.textContent = "couldn't save. your changes are still here.";
+              if (editSubmitText) editSubmitText.textContent = 'try again';
+              if (editSubmitBtn) editSubmitBtn.disabled = false;
+            } else {
+              toast({
+                key: replaceKey,
+                type: 'error',
+                title: 'replace failed',
+                message: fileRes.data?.error || displayTitle,
+                action: { label: 'retry', onClick: executeSave }
+              });
+              if (editSubmitBtn) editSubmitBtn.disabled = false;
+            }
             return;
           }
 
-          toast({
-            key: replaceKey,
-            type: 'success',
-            title: 'uploaded',
-            name: displayTitle,
-            message: ' image replaced'
-          });
+          if (!mobile) {
+            toast({
+              key: replaceKey,
+              type: 'success',
+              title: 'uploaded',
+              name: displayTitle,
+              message: ' image replaced'
+            });
+          }
         }
 
         const res = await updateArchiveItem(type, id, payload, token);
-        if (handleUnauthorized(res)) return;
+        if (handleUnauthorized(res)) {
+          if (mobile) setSavingUI(false);
+          return;
+        }
 
         const data = await res.json();
         if (res.ok && data.success) {
-          closeDialog('edit-dialog');
-          currentlyEditingItem = null;
-          clearEditPreview();
-          await options.onArchiveUpdated();
-          toast({
-            key: `save-${type}-${id}`,
-            type: 'success',
-            title: 'changes saved',
-            message: displayTitle
-          });
+          if (mobile) {
+            processedEditPhotoBlob = null;
+            processedEditThumbBlob = null;
+            processedEditRawBlob = null;
+            processedEditLbBlob = null;
+            computedEditAspectRatio = null;
+            originalSnapshot = readEditSnapshot();
+            setSavingUI(false);
+            setDirty(false);
+            toast({
+              key: `save-${type}-${id}`,
+              type: 'success',
+              title: 'changes saved'
+            });
+            await options.onArchiveUpdated();
+          } else {
+            closeDialog('edit-dialog');
+            currentlyEditingItem = null;
+            clearEditPreview();
+            await options.onArchiveUpdated();
+            toast({
+              key: `save-${type}-${id}`,
+              type: 'success',
+              title: 'changes saved',
+              message: displayTitle
+            });
+          }
+        } else {
+          if (mobile) {
+            setSavingUI(false);
+            if (editSubmitErr) editSubmitErr.textContent = "couldn't save. your changes are still here.";
+            if (editSubmitText) editSubmitText.textContent = 'try again';
+            if (editSubmitBtn) editSubmitBtn.disabled = false;
+          } else {
+            toast({
+              key: `save-${type}-${id}`,
+              type: 'error',
+              title: "couldn't save",
+              message: data?.error || displayTitle,
+              action: { label: 'retry', onClick: executeSave }
+            });
+            if (editSubmitBtn) editSubmitBtn.disabled = false;
+          }
+        }
+      } catch {
+        if (mobile) {
+          setSavingUI(false);
+          if (editSubmitErr) editSubmitErr.textContent = "couldn't save. your changes are still here.";
+          if (editSubmitText) editSubmitText.textContent = 'try again';
+          if (editSubmitBtn) editSubmitBtn.disabled = false;
         } else {
           toast({
             key: `save-${type}-${id}`,
             type: 'error',
             title: "couldn't save",
-            message: data?.error || displayTitle,
+            message: 'connection failed',
             action: { label: 'retry', onClick: executeSave }
           });
           if (editSubmitBtn) editSubmitBtn.disabled = false;
         }
-      } catch {
-        toast({
-          key: `save-${type}-${id}`,
-          type: 'error',
-          title: "couldn't save",
-          message: 'connection failed',
-          action: { label: 'retry', onClick: executeSave }
-        });
-        if (editSubmitBtn) editSubmitBtn.disabled = false;
       }
     };
 
     executeSave();
   });
 
-  function stepEdit(delta: number) {
-    if (!currentlyEditingItem) return;
+  async function stepEdit(delta: number) {
+    if (!currentlyEditingItem || isSaving) return;
+    if (isMobileModalView() && isDirty) {
+      const discard = await confirmDiscardChanges();
+      if (!discard) return;
+    }
     const cards = getVisibleItemElements();
     const idx = cards.findIndex((el) => el.dataset.id == currentlyEditingItem.id && el.dataset.type === currentlyEditingItem.type);
     const target = cards[idx + delta];
     if (target?.dataset.type && target.dataset.id) {
-      openEditModal(target.dataset.type, target.dataset.id, options.getArchivesList());
+      if (isMobileModalView()) {
+        const frame = document.getElementById('edit-preview-frame');
+        const fields = document.querySelector('#edit-dialog .dm-fields-col');
+        frame?.classList.add('is-crossfading');
+        fields?.classList.add('is-crossfading');
+        setTimeout(() => {
+          openEditModal(target.dataset.type!, target.dataset.id!, options.getArchivesList());
+          requestAnimationFrame(() => {
+            frame?.classList.remove('is-crossfading');
+            fields?.classList.remove('is-crossfading');
+          });
+        }, 120);
+      } else {
+        openEditModal(target.dataset.type, target.dataset.id, options.getArchivesList());
+      }
     }
   }
 
