@@ -39,8 +39,3 @@ export function installDialogLightDismissFallback() {
     });
   });
 }
-
-export function setSwitchState(btn: HTMLElement | null, checked: boolean) {
-  if (!btn) return;
-  btn.setAttribute('aria-checked', checked ? 'true' : 'false');
-}

@@ -68,6 +68,15 @@ body {
   font-size: 13px;
   color-scheme: dark;
   -webkit-tap-highlight-color: transparent;
+  touch-action: pan-x pan-y;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 html {
@@ -191,10 +200,10 @@ input {
   gap: 8px;
   height: 40px;
   padding: 0 18px;
-  border: 1px solid var(--text-sand);
+  border: 1px solid var(--border-hover);
   border-radius: 8px;
-  background: var(--text-sand);
-  color: #0a0a0a;
+  background: transparent;
+  color: var(--text);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -204,8 +213,8 @@ input {
 
 .btn-add-media:hover {
   border-color: var(--text);
-  background: var(--text);
-  color: #0a0a0a;
+  background: transparent;
+  color: var(--text);
 }
 
 .btn-ghost {
@@ -1097,7 +1106,56 @@ dialog.dm-dialog[open]::backdrop {
   pointer-events: none;
 }
 
-/* Switches */
+/* Category segmented control & carousel checkbox */
+.cat-segmented {
+  display: flex;
+  width: 100%;
+  padding: 3px;
+  gap: 4px;
+  border: 1px solid #333333;
+  border-radius: 10px;
+}
+
+.cat-seg {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  position: relative;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cat-seg > span {
+  flex: 1;
+  height: 34px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #e8e2d4;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.cat-seg:hover > span {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.cat-seg input:checked + span {
+  background: var(--text-sand);
+  color: var(--surface);
+}
+
+.cat-seg input:focus-visible + span {
+  outline: 2px solid var(--accent-teal);
+  outline-offset: 2px;
+}
+
 .switch-row {
   display: flex;
   justify-content: space-between;
@@ -1111,49 +1169,24 @@ dialog.dm-dialog[open]::backdrop {
   font-size: 12px;
 }
 
-.cat-switch-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.cat-opt {
-  color: var(--text-muted);
-}
-
-.cat-opt.active {
-  color: var(--text);
-}
-
-.dm-switch {
-  position: relative;
-  width: 38px;
-  height: 22px;
-  border: 0;
-  border-radius: 11px;
-  background: var(--border-strong);
+.checkbox-row {
   cursor: pointer;
-  padding: 0;
-  transition: background-color 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.dm-switch--accent[aria-checked="true"] {
-  background: var(--accent-teal);
-}
-
-.dm-switch-thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
+.dm-checkbox {
   width: 18px;
   height: 18px;
-  border-radius: 50%;
-  background: var(--text);
-  transition: transform 0.15s;
+  margin: 0;
+  accent-color: var(--text-sand);
+  cursor: pointer;
+  flex: none;
 }
 
-.dm-switch[aria-checked="true"] .dm-switch-thumb {
-  transform: translateX(16px);
+.dm-checkbox:focus-visible {
+  outline: 2px solid var(--accent-teal);
+  outline-offset: 2px;
 }
 
 /* Edit Preview Frame */

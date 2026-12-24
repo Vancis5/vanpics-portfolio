@@ -1,7 +1,7 @@
 import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, plaintextToHtml } from './utils.js';
 import { uploadArchiveItem } from './api.js';
 import { resizeImage } from './pipeline.js';
-import { openDialog, closeDialog, setSwitchState } from './ui.js';
+import { openDialog, closeDialog } from './ui.js';
 import { toast } from './toast.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
 
@@ -180,33 +180,16 @@ export function initUploader(options: {
   const dropZonePhoto = document.getElementById('drop-zone-photo');
   const dropZoneVideoGrid = document.getElementById('drop-zone-video-grid');
 
-  const catSwitch = document.getElementById('upload-cat-switch');
-  const catInput = document.getElementById('category') as HTMLInputElement | null;
-  const catPhLbl = document.getElementById('upload-cat-ph-lbl');
-  const catFiLbl = document.getElementById('upload-cat-fi-lbl');
-
-  const heroSwitch = document.getElementById('upload-hero-switch');
+  const catPhRadio = document.getElementById('upload-cat-photographs') as HTMLInputElement | null;
+  const catFiRadio = document.getElementById('upload-cat-figures') as HTMLInputElement | null;
   const heroInput = document.getElementById('hero-slide') as HTMLInputElement | null;
 
-  function syncSwitches(category: string, heroChecked: boolean) {
+  function syncControls(category: string, heroChecked: boolean) {
     const isFi = category === 'figures';
-    if (catInput) catInput.value = isFi ? 'figures' : '';
-    setSwitchState(catSwitch, isFi);
-    catPhLbl?.classList.toggle('active', !isFi);
-    catFiLbl?.classList.toggle('active', isFi);
-
+    if (catPhRadio) catPhRadio.checked = !isFi;
+    if (catFiRadio) catFiRadio.checked = isFi;
     if (heroInput) heroInput.checked = heroChecked;
-    setSwitchState(heroSwitch, heroChecked);
   }
-
-  catSwitch?.addEventListener('click', () => {
-    const nextFi = catInput?.value !== 'figures';
-    syncSwitches(nextFi ? 'figures' : '', !!heroInput?.checked);
-  });
-
-  heroSwitch?.addEventListener('click', () => {
-    syncSwitches(catInput?.value || '', !heroInput?.checked);
-  });
 
   function switchMode(mode: 'photo' | 'video') {
     currentMode = mode;
@@ -350,7 +333,7 @@ export function initUploader(options: {
   openBtn?.addEventListener('click', () => {
     form?.reset();
     resetFileSelection();
-    syncSwitches('', false);
+    syncControls('', false);
     switchMode('photo');
     openDialog('upload-dialog');
   });
@@ -373,7 +356,7 @@ export function initUploader(options: {
     const dateVal = (document.getElementById('date') as HTMLInputElement | null)?.value || '';
     const locVal = (document.getElementById('location') as HTMLInputElement | null)?.value || '';
     const descVal = (document.getElementById('desc') as HTMLTextAreaElement | null)?.value || '';
-    const catVal = catInput?.value || '';
+    const catVal = catFiRadio?.checked ? 'figures' : '';
     const heroChecked = !!heroInput?.checked;
     const musicVal = (document.getElementById('music') as HTMLInputElement | null)?.value || '';
 
@@ -401,7 +384,7 @@ export function initUploader(options: {
     closeDialog('upload-dialog');
     form.reset();
     resetFileSelection();
-    syncSwitches('', false);
+    syncControls('', false);
 
     const runUpload = async () => {
       const token = getAdminToken();

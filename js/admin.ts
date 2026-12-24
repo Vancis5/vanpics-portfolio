@@ -1,3 +1,4 @@
+import './no-zoom.js';
 import { installDialogLightDismissFallback } from './admin/ui.js';
 import { initConnectionToasts } from './admin/toast.js';
 import { initAuth } from './admin/auth.js';

@@ -17,7 +17,7 @@
   </style>
 
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="noindex, nofollow">
   <title>vanpics: darkroom</title>
@@ -230,16 +230,16 @@
           </div>
 
           <div class="dm-field dm-field--full photo-only">
-            <div class="switch-row">
-              <span id="upload-cat-label">category</span>
-              <div class="cat-switch-group">
-                <span class="cat-opt active" id="upload-cat-ph-lbl">photographs</span>
-                <button type="button" role="switch" aria-checked="false" aria-labelledby="upload-cat-label" class="dm-switch" id="upload-cat-switch">
-                  <span class="dm-switch-thumb"></span>
-                </button>
-                <span class="cat-opt" id="upload-cat-fi-lbl">figures</span>
-              </div>
-              <input type="hidden" id="category" value="">
+            <span class="dm-label" id="upload-cat-label">category</span>
+            <div class="cat-segmented" role="radiogroup" aria-labelledby="upload-cat-label">
+              <label class="cat-seg">
+                <input type="radio" name="upload-category" id="upload-cat-photographs" value="" class="sr-only" checked>
+                <span>photographs</span>
+              </label>
+              <label class="cat-seg">
+                <input type="radio" name="upload-category" id="upload-cat-figures" value="figures" class="sr-only">
+                <span>figures</span>
+              </label>
             </div>
           </div>
 
@@ -254,13 +254,10 @@
           </div>
 
           <div class="dm-field dm-field--full photo-only">
-            <div class="switch-row">
-              <span id="upload-carousel-label">show in carousel</span>
-              <button type="button" role="switch" aria-checked="false" aria-labelledby="upload-carousel-label" class="dm-switch dm-switch--accent" id="upload-hero-switch">
-                <span class="dm-switch-thumb"></span>
-              </button>
-              <input type="checkbox" id="hero-slide" class="sr-only">
-            </div>
+            <label class="switch-row checkbox-row" for="hero-slide">
+              <span>show in carousel</span>
+              <input type="checkbox" id="hero-slide" class="dm-checkbox">
+            </label>
           </div>
         </div>
       </div>
@@ -324,16 +321,16 @@
           </div>
 
           <div class="dm-field dm-field--full edit-photo-only">
-            <div class="switch-row">
-              <span id="edit-cat-label">category</span>
-              <div class="cat-switch-group">
-                <span class="cat-opt active" id="edit-cat-ph-lbl">photographs</span>
-                <button type="button" role="switch" aria-checked="false" aria-labelledby="edit-cat-label" class="dm-switch" id="edit-cat-switch">
-                  <span class="dm-switch-thumb"></span>
-                </button>
-                <span class="cat-opt" id="edit-cat-fi-lbl">figures</span>
-              </div>
-              <input type="hidden" id="edit-category" value="">
+            <span class="dm-label" id="edit-cat-label">category</span>
+            <div class="cat-segmented" role="radiogroup" aria-labelledby="edit-cat-label">
+              <label class="cat-seg">
+                <input type="radio" name="edit-category" id="edit-cat-photographs" value="" class="sr-only" checked>
+                <span>photographs</span>
+              </label>
+              <label class="cat-seg">
+                <input type="radio" name="edit-category" id="edit-cat-figures" value="figures" class="sr-only">
+                <span>figures</span>
+              </label>
             </div>
           </div>
 
@@ -348,13 +345,10 @@
           </div>
 
           <div class="dm-field dm-field--full edit-photo-only">
-            <div class="switch-row">
-              <span id="edit-carousel-label">show in carousel</span>
-              <button type="button" role="switch" aria-checked="false" aria-labelledby="edit-carousel-label" class="dm-switch dm-switch--accent" id="edit-hero-switch">
-                <span class="dm-switch-thumb"></span>
-              </button>
-              <input type="checkbox" id="edit-hero-slide" class="sr-only">
-            </div>
+            <label class="switch-row checkbox-row" for="edit-hero-slide">
+              <span>show in carousel</span>
+              <input type="checkbox" id="edit-hero-slide" class="dm-checkbox">
+            </label>
           </div>
         </div>
       </div>

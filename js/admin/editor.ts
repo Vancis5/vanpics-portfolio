@@ -1,7 +1,7 @@
 import { unescapeHtml, plaintextToHtml, htmlToPlaintext, PLACEHOLDER_SRC } from './utils.js';
 import { updateArchiveItem, replacePhotoItem, deleteArchiveItem } from './api.js';
 import { resizeImage } from './pipeline.js';
-import { openDialog, closeDialog, setSwitchState } from './ui.js';
+import { openDialog, closeDialog } from './ui.js';
 import { toast } from './toast.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
 
@@ -139,14 +139,13 @@ export function openEditModal(type: 'photo' | 'video' | string, id: string | num
 
   const catVal = item.category || '';
   const isFi = catVal === 'figures';
-  (document.getElementById('edit-category') as HTMLInputElement).value = isFi ? 'figures' : '';
-  setSwitchState(document.getElementById('edit-cat-switch'), isFi);
-  document.getElementById('edit-cat-ph-lbl')?.classList.toggle('active', !isFi);
-  document.getElementById('edit-cat-fi-lbl')?.classList.toggle('active', isFi);
+  const catPhRadio = document.getElementById('edit-cat-photographs') as HTMLInputElement | null;
+  const catFiRadio = document.getElementById('edit-cat-figures') as HTMLInputElement | null;
+  if (catPhRadio) catPhRadio.checked = !isFi;
+  if (catFiRadio) catFiRadio.checked = isFi;
 
   const heroOn = Boolean(item.hero_slide || item.heroSlide);
   (document.getElementById('edit-hero-slide') as HTMLInputElement).checked = heroOn;
-  setSwitchState(document.getElementById('edit-hero-switch'), heroOn);
 
   (document.getElementById('edit-music') as HTMLInputElement).value = unescapeHtml(item.music || '');
 
@@ -176,27 +175,12 @@ export function initEditor(options: {
   const cancelDeleteBtn = document.getElementById('btn-cancel-delete');
   const confirmDeleteBtn = document.getElementById('btn-confirm-delete') as HTMLButtonElement | null;
 
-  const catSwitch = document.getElementById('edit-cat-switch');
-  const catInput = document.getElementById('edit-category') as HTMLInputElement | null;
-  const catPhLbl = document.getElementById('edit-cat-ph-lbl');
-  const catFiLbl = document.getElementById('edit-cat-fi-lbl');
-  const heroSwitch = document.getElementById('edit-hero-switch');
+  const catPhRadio = document.getElementById('edit-cat-photographs') as HTMLInputElement | null;
+  const catFiRadio = document.getElementById('edit-cat-figures') as HTMLInputElement | null;
   const heroInput = document.getElementById('edit-hero-slide') as HTMLInputElement | null;
 
-  catSwitch?.addEventListener('click', () => {
-    const nextFi = catInput?.value !== 'figures';
-    if (catInput) catInput.value = nextFi ? 'figures' : '';
-    setSwitchState(catSwitch, nextFi);
-    catPhLbl?.classList.toggle('active', !nextFi);
-    catFiLbl?.classList.toggle('active', nextFi);
-    setDirty(true);
-  });
-
-  heroSwitch?.addEventListener('click', () => {
-    const nextHero = !heroInput?.checked;
-    if (heroInput) heroInput.checked = nextHero;
-    setSwitchState(heroSwitch, nextHero);
-    setDirty(true);
+  [catPhRadio, catFiRadio, heroInput].forEach((el) => {
+    el?.addEventListener('change', () => setDirty(true));
   });
 
   ['edit-title', 'edit-date', 'edit-location', 'edit-desc', 'edit-music'].forEach((id) => {
@@ -316,7 +300,7 @@ export function initEditor(options: {
     };
 
     if (type === 'photo') {
-      payload.category = catInput?.value || '';
+      payload.category = catFiRadio?.checked ? 'figures' : '';
       payload.heroSlide = !!heroInput?.checked;
     } else {
       payload.music = (document.getElementById('edit-music') as HTMLInputElement).value;
