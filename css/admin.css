@@ -72,9 +72,12 @@ body {
 }
 
 @media (hover: none) and (pointer: coarse) {
-  input,
-  textarea,
-  select {
+  #upload-dialog input,
+  #upload-dialog textarea,
+  #upload-dialog select,
+  #edit-dialog input,
+  #edit-dialog textarea,
+  #edit-dialog select {
     font-size: 16px !important;
   }
 }
@@ -385,8 +388,13 @@ button,
 }
 
 .select-prefix {
+  flex: none;
   color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
   font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -396,10 +404,15 @@ button,
   background: transparent;
   border: 0;
   color: var(--text-soft);
+  font-family: var(--font-mono);
   font-size: 12px;
+  line-height: 1.2;
   padding: 6px 22px 6px 2px;
   cursor: pointer;
   outline: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .filter-native-select option {

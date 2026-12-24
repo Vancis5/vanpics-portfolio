@@ -9,6 +9,8 @@ let currentlyEditingItem: any = null;
 let isDirty = false;
 let isSaving = false;
 let isDeleting = false;
+let isClosing = false;
+let closeResetTimer: ReturnType<typeof setTimeout> | null = null;
 let originalSnapshot = '';
 let processedEditPhotoBlob: Blob | null = null;
 let processedEditThumbBlob: Blob | null = null;
@@ -72,18 +74,51 @@ function setDirty(dirty: boolean) {
   if (dirtyHint) dirtyHint.textContent = dirty ? 'unsaved changes' : 'no changes yet';
 }
 
+function cancelPendingPreviewReset() {
+  if (closeResetTimer !== null) {
+    clearTimeout(closeResetTimer);
+    closeResetTimer = null;
+  }
+}
+
 export function clearEditPreview() {
+  cancelPendingPreviewReset();
   const imgPreview = document.getElementById('edit-media-preview-img') as HTMLImageElement | null;
   const videoPreview = document.getElementById('edit-media-preview-video') as HTMLVideoElement | null;
+  const skeleton = document.getElementById('edit-preview-skeleton');
+  const previewErr = document.getElementById('edit-preview-error');
+  if (skeleton) skeleton.hidden = true;
+  if (previewErr) previewErr.hidden = true;
   if (imgPreview) {
-    imgPreview.src = '';
+    imgPreview.onload = null;
+    imgPreview.onerror = null;
+    imgPreview.removeAttribute('src');
     imgPreview.hidden = false;
   }
   if (videoPreview) {
     videoPreview.pause();
-    videoPreview.src = '';
+    videoPreview.removeAttribute('src');
+    videoPreview.load();
     videoPreview.hidden = true;
   }
+}
+
+function scheduleEditPreviewReset() {
+  isClosing = true;
+  cancelPendingPreviewReset();
+  const imgPreview = document.getElementById('edit-media-preview-img') as HTMLImageElement | null;
+  if (imgPreview) {
+    imgPreview.onload = null;
+    imgPreview.onerror = null;
+  }
+  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const delay = reduced ? 0 : 240;
+  closeResetTimer = setTimeout(() => {
+    closeResetTimer = null;
+    const dialog = document.getElementById('edit-dialog') as HTMLDialogElement | null;
+    if (dialog?.open) return;
+    clearEditPreview();
+  }, delay);
 }
 
 async function processEditImagePipeline(imgSrc: string) {
@@ -153,6 +188,8 @@ export function openEditModal(type: 'photo' | 'video' | string, id: string | num
   const item = archivesList.find((x) => x.id == id && x.type === type);
   if (!item) return;
 
+  cancelPendingPreviewReset();
+  isClosing = false;
   currentlyEditingItem = item;
   processedEditPhotoBlob = null;
   processedEditThumbBlob = null;
@@ -185,14 +222,18 @@ export function openEditModal(type: 'photo' | 'video' | string, id: string | num
       if (isMobileModalView()) {
         if (skeleton) skeleton.hidden = false;
         imgPreview.onload = () => {
+          if (isClosing || !imgPreview.getAttribute('src')) return;
           if (skeleton) skeleton.hidden = true;
           if (previewErr) previewErr.hidden = true;
         };
         imgPreview.onerror = () => {
+          if (isClosing || !imgPreview.getAttribute('src')) return;
           if (skeleton) skeleton.hidden = true;
           if (previewErr) previewErr.hidden = false;
         };
       } else {
+        imgPreview.onload = null;
+        imgPreview.onerror = null;
         if (skeleton) skeleton.hidden = true;
       }
       imgPreview.src = targetSrc;
@@ -288,7 +329,7 @@ export function initEditor(options: {
     if (skeleton) skeleton.hidden = false;
     if (imgPreview) {
       const base = currentlyEditingItem.src || currentlyEditingItem.thumb || PLACEHOLDER_SRC;
-      imgPreview.src = '';
+      imgPreview.removeAttribute('src');
       imgPreview.src = base;
     }
   });
@@ -318,8 +359,8 @@ export function initEditor(options: {
       const discard = await confirmDiscardChanges();
       if (!discard) return;
     }
+    isClosing = true;
     closeDialog('edit-dialog');
-    clearEditPreview();
     currentlyEditingItem = null;
   };
 
@@ -334,11 +375,13 @@ export function initEditor(options: {
     if (isMobileModalView() && isDirty) {
       e.preventDefault();
       requestCloseEdit();
+      return;
     }
+    isClosing = true;
   });
 
   editDialog?.addEventListener('close', () => {
-    clearEditPreview();
+    scheduleEditPreviewReset();
   });
 
   editDeleteBtn?.addEventListener('click', () => {
@@ -394,8 +437,8 @@ export function initEditor(options: {
         const data = await res.json();
         if (res.ok && data.success) {
           closeDialog('confirm-dialog');
+          isClosing = true;
           closeDialog('edit-dialog');
-          clearEditPreview();
           currentlyEditingItem = null;
           toast({
             key: `delete-${type}-${id}`,
@@ -418,8 +461,8 @@ export function initEditor(options: {
     }
 
     closeDialog('confirm-dialog');
+    isClosing = true;
     closeDialog('edit-dialog');
-    clearEditPreview();
     currentlyEditingItem = null;
 
     const executeDelete = async () => {
@@ -582,9 +625,9 @@ export function initEditor(options: {
             });
             await options.onArchiveUpdated();
           } else {
+            isClosing = true;
             closeDialog('edit-dialog');
             currentlyEditingItem = null;
-            clearEditPreview();
             await options.onArchiveUpdated();
             toast({
               key: `save-${type}-${id}`,
