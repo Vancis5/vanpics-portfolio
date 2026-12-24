@@ -203,21 +203,6 @@ const prewarmBlur = (e: Event) => {
 document.addEventListener('pointerenter', prewarmBlur, { capture: true, once: true });
 document.addEventListener('touchstart', prewarmBlur, { capture: true, once: true, passive: true });
 
-// Prevent native browser pinch-zoom only while inside the lightbox so custom lightbox zoom owns gestures
-function preventLightboxNativeZoom(e: Event) {
-  if (domRefs.lightbox && domRefs.lightbox.classList.contains('open')) {
-    if (e.cancelable) e.preventDefault();
-  }
-}
-document.addEventListener('gesturestart', preventLightboxNativeZoom, { passive: false });
-document.addEventListener('gesturechange', preventLightboxNativeZoom, { passive: false });
-document.addEventListener('gestureend', preventLightboxNativeZoom, { passive: false });
-document.addEventListener('touchmove', function (e) {
-  if (e.touches && e.touches.length > 1 && domRefs.lightbox && domRefs.lightbox.classList.contains('open')) {
-    if (e.cancelable) e.preventDefault();
-  }
-}, { passive: false });
-
 // JIT proactive layer promotion for hero carousel hover scale
 if (domRefs.hero) {
   domRefs.hero.addEventListener('pointerenter', function (e) {
@@ -516,9 +501,24 @@ function renderUI(photos: Photo[], videos: Video[]): Promise<void> {
     }
   };
 
+  function getVisitorId(): string | null {
+    try {
+      let vid = localStorage.getItem('vid');
+      if (!vid) {
+        vid = crypto.randomUUID();
+        localStorage.setItem('vid', vid);
+      }
+      return vid;
+    } catch {
+      return null;
+    }
+  }
+
   if (!safeStorage.get('session', 'pv_tracked')) {
     fetch(`${API_BASE_URL}/api/views?path=${encodeURIComponent(window.location.pathname)}`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vid: getVisitorId(), path: location.pathname }),
     })
       .then(function (res) {
         safeStorage.set('session', 'pv_tracked', '1');

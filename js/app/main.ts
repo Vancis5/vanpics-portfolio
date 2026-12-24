@@ -20,6 +20,7 @@ import { updateStickyHeaderSurface } from './sticky-header.js';
 import { updateCustomScrollbar } from './custom-scrollbar.js';
 import { updateHeroOverlay } from './hero-carousel.js';
 import './bootstrap.js';
+import '../no-zoom.js';
 import '../browser-fixes.js';
 import '../../scripts/firefox-patch.js';
 import { warmVideoPlayer } from './video-player-loader.js';

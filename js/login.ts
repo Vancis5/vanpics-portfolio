@@ -1,3 +1,4 @@
+import './no-zoom.js';
 import { API_BASE_URL } from './admin/utils.js';
 import { consumeAuthCurtain, transitionWithCurtain } from './curtain.js';
 
