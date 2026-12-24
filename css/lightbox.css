@@ -657,7 +657,8 @@
     line-height: 1.25;
     padding-bottom: 0.35rem;
     padding-right: 0.15rem;
-    margin: 0;
+    padding-left: 0.12em;
+    margin: 0 0 0 -0.12em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
