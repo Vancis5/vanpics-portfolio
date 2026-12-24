@@ -354,6 +354,10 @@ button:focus-visible,
   color: var(--text-muted);
 }
 
+.search-field input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+
 .toolbar-controls {
   display: flex;
   flex-wrap: wrap;
@@ -553,11 +557,17 @@ button,
 
 .btn-clear-filters {
   display: none;
-  padding: 0 14px;
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 10px;
+  margin-right: -4px;
+  border-radius: 5px;
+  font-size: 11.5px;
 }
 
 .btn-clear-filters.visible {
   display: inline-flex;
+  align-items: center;
 }
 
 /* Catalog Grid & List */
