@@ -679,11 +679,13 @@ button,
   font-style: italic;
   font-size: 21px;
   font-weight: 500;
-  line-height: 1.15;
+  line-height: 1.25;
   color: #f1ece2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  padding: 0 0.12em 0.08em;
+  margin: 0 -0.12em -0.08em;
 }
 
 .card-meta-line {
