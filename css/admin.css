@@ -68,6 +68,7 @@ body {
   font-size: 13px;
   color-scheme: dark;
   -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
 }
 
 html {
