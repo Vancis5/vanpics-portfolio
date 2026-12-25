@@ -152,13 +152,27 @@ if (isMouseDevice) {
   }
 
   let cursorTimeout: any;
+  let isTouchInput = false;
   function resetCursorTimeout() {
     showCursor();
     clearTimeout(cursorTimeout);
     cursorTimeout = setTimeout(hideCursor, 2000);
   }
 
+  document.addEventListener('touchstart', function () {
+    isTouchInput = true;
+    clearTimeout(cursorTimeout);
+    hideCursor();
+  }, { passive: true, capture: true });
+
+  document.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'mouse') {
+      isTouchInput = false;
+    }
+  }, { passive: true, capture: true });
+
   document.addEventListener('mousemove', function (e) {
+    if (isTouchInput) return;
     if (e.clientX <= 0 || e.clientX >= window.innerWidth || e.clientY <= 0 || e.clientY >= window.innerHeight) {
       hideCursor();
       return;
@@ -175,6 +189,7 @@ if (isMouseDevice) {
 
   // Respond to hold (mousedown)
   window.addEventListener('mousedown', function (e) {
+    if (isTouchInput) return;
     if (e.button !== 0) return;
     const isFs = !!(document.fullscreenElement || (document as any).webkitFullscreenElement);
     if (!isFs && e.clientX >= window.innerWidth - 32) {
@@ -188,6 +203,7 @@ if (isMouseDevice) {
   });
   window.addEventListener('mouseup', function () {
     isDraggingScrollbar = false;
+    if (isTouchInput) return;
     showCursor();
     cursor.style.scale = '1';
     ring.style.scale = String(ringScale);
@@ -209,8 +225,14 @@ if (isMouseDevice) {
       hideCursor();
     }
   });
-  document.addEventListener('mouseenter', showCursor);
-  document.documentElement.addEventListener('mouseenter', showCursor);
+  document.addEventListener('mouseenter', function () {
+    if (isTouchInput) return;
+    showCursor();
+  });
+  document.documentElement.addEventListener('mouseenter', function () {
+    if (isTouchInput) return;
+    showCursor();
+  });
   document.addEventListener('contextmenu', function () {
     hideCursor();
     cursor.style.scale = '0.6';
