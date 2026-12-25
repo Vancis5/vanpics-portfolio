@@ -1178,4 +1178,60 @@ if (state.isMobile) {
       }
     }, { passive: true });
   })();
+} else {
+  // Desktop / hybrid touch swipe: gated strictly by real touch events
+  (function () {
+    const IGNORE_SELECTOR = '#filmstrip-wrap, #filmstrip-lift-zone, .filmstrip-thumb, #lightbox-desc-toggle, #lightbox-info-wrap, button, [role="button"], a, video-player, #motion-player-shell, .media-controls, video';
+    let tActive = false;
+    let tStartX = 0;
+    let tStartY = 0;
+
+    lbEl.addEventListener('touchstart', function (e) {
+      if (!lbEl.classList.contains('open') || state.isLightboxDismissing || state.isLightboxClosing || state.lbZoomLevel > 1) {
+        tActive = false;
+        return;
+      }
+      if (e.touches.length !== 1) {
+        tActive = false;
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest(IGNORE_SELECTOR)) {
+        tActive = false;
+        return;
+      }
+      tActive = true;
+      tStartX = e.touches[0].clientX;
+      tStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    lbEl.addEventListener('touchcancel', function () {
+      tActive = false;
+    }, { passive: true });
+
+    lbEl.addEventListener('touchend', function (e) {
+      if (!tActive) return;
+      tActive = false;
+      if (!lbEl.classList.contains('open') || state.isLightboxDismissing || state.isLightboxClosing || state.lbZoomLevel > 1) return;
+      if (e.touches.length !== 0 || e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - tStartX;
+      const dy = e.changedTouches[0].clientY - tStartY;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        markSwipeHappened();
+        navigateLightbox(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
+    // Prevent synthetic click after touch swipe from toggling desktop zoom
+    lbEl.addEventListener('click', function (e) {
+      if (!swipeHappened) return;
+      swipeHappened = false;
+      if (swipeHappenedResetTimer) {
+        clearTimeout(swipeHappenedResetTimer);
+        swipeHappenedResetTimer = null;
+      }
+      e.stopPropagation();
+      e.preventDefault();
+    }, true);
+  })();
 }
