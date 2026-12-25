@@ -35,10 +35,15 @@ export function isStackedLayout(): boolean {
   return layout === 'phone' || layout === 'tablet-portrait';
 }
 
+export function isPhoneLandscape(): boolean {
+  if (typeof window === 'undefined') return false;
+  return getLightboxLayout() === 'phone' && window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
+}
+
 export function isDescClampedViewport(): boolean {
   if (typeof window === 'undefined') return false;
   const layout = getLightboxLayout();
-  if (layout === 'tablet-landscape') return false;
+  if (layout === 'tablet-landscape' || isPhoneLandscape()) return false;
   return layout === 'phone' || layout === 'tablet-portrait' || window.matchMedia('(max-width: 1023px), (max-height: 500px)').matches;
 }
 
@@ -619,8 +624,6 @@ export function updateMobileImgWrapHeight(force?: boolean) {
     domRefs.lightboxImgWrap?.style.removeProperty('height');
     domRefs.lightboxContent?.style.removeProperty('--lightbox-dock-collapsed-height');
     domRefs.lightboxContent?.style.removeProperty('--lightbox-filmstrip-top-offset');
-    domRefs.lightboxContent?.style.removeProperty('--lightbox-img-wrap-height');
-    domRefs.lightboxContent?.style.removeProperty('--lightbox-total-avail-height');
     domRefs.lightboxInfoWrap?.style.removeProperty('transform');
     return;
   }
@@ -715,7 +718,7 @@ export function getActivePhotoImg(): HTMLElement | null {
 }
 
 export function updateLightboxPhotoMask() {
-  if (getLightboxLayout() !== 'phone') {
+  if (getLightboxLayout() !== 'phone' || isPhoneLandscape()) {
     clearLightboxPhotoMask();
     return;
   }
@@ -984,11 +987,28 @@ export function resetDescToggle() {
 function handleLightboxLayoutResize() {
   updateLightboxLayout();
   if (!domRefs.lightbox?.classList.contains('open')) return;
+  if (isPhoneLandscape()) {
+    updateLightboxDescPreview();
+    updateMobileImgWrapHeight(true);
+    clearLightboxPhotoMask();
+    showFilmstripIfReady();
+    if (state.isMobile && !state.currentLightboxIsMotion) {
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new CustomEvent('lightbox-scroll-to', { detail: { index: state.cur, smooth: false } }));
+      });
+    }
+    return;
+  }
   if (isDescClampedViewport()) {
     updateLightboxDescPreview();
     if (isStackedLayout()) {
       updateMobileImgWrapHeight(true);
       updateLightboxPhotoMask();
+      if (state.isMobile && !state.currentLightboxIsMotion) {
+        requestAnimationFrame(() => {
+          window.dispatchEvent(new CustomEvent('lightbox-scroll-to', { detail: { index: state.cur, smooth: false } }));
+        });
+      }
     } else {
       updateMobileImgWrapHeight();
       clearLightboxPhotoMask();

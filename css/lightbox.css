@@ -1217,26 +1217,6 @@ html.custom-cursor-enabled #lightbox-close::before {
 }
 
 @media (hover: none) and (orientation: landscape) {
-  #lightbox:not([data-lb-layout^="tablet"]) .snap-slide img {
-    max-height: var(--lightbox-img-wrap-height, 72dvh);
-  }
-
-  #lightbox:not([data-lb-layout^="tablet"]) .snap-slide-inner {
-    max-height: var(--lightbox-img-wrap-height, 72dvh);
-    width: min(100%, calc(var(--lightbox-img-wrap-height, 72dvh) * var(--lightbox-photo-ratio)));
-  }
-
-  #lightbox:not([data-lb-layout^="tablet"]):not(.mode-motion) #lightbox-img-wrap {
-    margin-bottom: calc(var(--lightbox-img-wrap-height, 72dvh) - var(--lightbox-total-avail-height)) !important;
-    padding-bottom: calc(var(--lightbox-total-avail-height) - var(--lightbox-img-wrap-height, 72dvh)) !important;
-  }
-
-  #lightbox:not([data-lb-layout^="tablet"]).zoom-active:not(.mode-motion) #lightbox-img-wrap {
-    height: var(--lightbox-img-wrap-height, 72dvh) !important;
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
-  }
-
   #lightbox:not([data-lb-layout^="tablet"]) #motion-player-shell {
     --lightbox-video-max-height: 72dvh;
     max-height: 72dvh;
@@ -1385,6 +1365,127 @@ html.custom-cursor-enabled #lightbox-close::before {
     width: auto;
     margin: 0 auto;
     align-self: center;
+  }
+}
+
+/* Touch phone landscape: side-by-side layout (photo left, scrollable text right) above filmstrip */
+@media (hover: none) and (orientation: landscape) and (max-height: 500px) {
+  #lightbox[data-lb-layout="phone"] #lightbox-content {
+    --lightbox-photo-area-height: calc(var(--app-height, 100vh) - (var(--safe-top, 0px) + 0.75rem) - (var(--lightbox-filmstrip-top-offset, var(--filmstrip-clearance)) + 0.75rem));
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 1.25rem;
+    height: var(--app-height);
+    padding: calc(var(--safe-top, 0px) + 0.75rem) calc(1.25rem + env(safe-area-inset-right, 0px)) calc(var(--lightbox-filmstrip-top-offset, var(--filmstrip-clearance)) + 0.5rem) calc(1.25rem + env(safe-area-inset-left, 0px));
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  #lightbox[data-lb-layout="phone"] #lightbox-img-wrap,
+  #lightbox[data-lb-layout="phone"]:not(.mode-motion) #lightbox-img-wrap {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    height: 100% !important;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+
+  #lightbox[data-lb-layout="phone"] .snap-slide {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100% !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+    box-sizing: border-box;
+  }
+
+  #lightbox[data-lb-layout="phone"] .snap-slide-inner {
+    width: min(100%, calc(var(--lightbox-photo-area-height) * var(--lightbox-photo-ratio, 1.5)));
+    height: auto;
+    max-width: 100%;
+    max-height: 100% !important;
+    aspect-ratio: var(--lightbox-photo-ratio, 1.5);
+    box-sizing: border-box;
+  }
+
+  #lightbox[data-lb-layout="phone"] .snap-slide img,
+  #lightbox[data-lb-layout="phone"] .snap-slide img.expanded,
+  #lightbox[data-lb-layout="phone"] #lightbox-img.expanded {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+
+  #lightbox[data-lb-layout="phone"] #lightbox-info-wrap,
+  #lightbox[data-lb-layout="phone"]:not(.mode-motion) #lightbox-info-wrap,
+  #lightbox[data-lb-layout="phone"] #lightbox-content.desc-open #lightbox-info-wrap {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    pointer-events: auto;
+  }
+
+  #lightbox[data-lb-layout="phone"] #lightbox-info {
+    max-width: none;
+    width: 100%;
+    max-height: 100%;
+    min-height: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  #lightbox[data-lb-layout="phone"] #lightbox-title {
+    flex-shrink: 0;
+    font-size: clamp(1.35rem, 4.5vw, 1.8rem);
+  }
+
+  #lightbox[data-lb-layout="phone"] #lightbox-desc {
+    max-height: none;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 0 1 auto;
+    min-height: 0;
+    margin-bottom: 0.5rem;
+    padding-right: 0.25rem;
+  }
+
+  #lightbox[data-lb-layout="phone"] #lightbox-desc-toggle {
+    display: none !important;
+  }
+
+  #lightbox[data-lb-layout="phone"] #lightbox-meta {
+    flex-shrink: 0;
   }
 }
 
