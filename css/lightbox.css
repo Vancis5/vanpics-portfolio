@@ -1107,7 +1107,7 @@ html.custom-cursor-enabled #lightbox-close::before {
     border-radius: 3px;
     border: 1.8px solid rgba(var(--text-ivory-rgb), 0.08);
     overflow: hidden;
-    clip-path: inset(0 round 3px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
     pointer-events: auto;
   }
 
@@ -1464,7 +1464,7 @@ html.custom-cursor-enabled #lightbox-close::before {
   border-radius: 3px;
   border: 1.8px solid rgba(var(--text-ivory-rgb), 0.08);
   overflow: hidden;
-  clip-path: inset(0 round 3px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
   pointer-events: auto;
   box-sizing: border-box;
 }
@@ -1725,7 +1725,7 @@ html.custom-cursor-enabled #lightbox-close::before {
   border-radius: 3px;
   border: 1.8px solid rgba(var(--text-ivory-rgb), 0.08);
   overflow: hidden;
-  clip-path: inset(0 round 3px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
   pointer-events: auto;
   box-sizing: border-box;
 }
