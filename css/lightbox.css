@@ -1296,6 +1296,17 @@ html.custom-cursor-enabled #lightbox-close::before {
   #lightbox:not([data-lb-layout^="tablet"]).mode-motion #lightbox-img-wrap {
     padding-bottom: calc(var(--lightbox-dock-collapsed-height, 160px) + 10px) !important;
   }
+}
+
+@media (hover: hover) and (max-width: 1023px),
+(hover: hover) and (max-height: 500px) {
+  #lightbox:not([data-lb-layout^="tablet"]):not(.mode-motion) #lightbox-img-wrap {
+    padding-bottom: calc(var(--lightbox-dock-collapsed-height, 190px) + 10px) !important;
+  }
+}
+
+@media (max-width: 1023px),
+(max-height: 500px) {
 
   #lightbox:not([data-lb-layout^="tablet"]).zoom-active:not(.mode-motion) #lightbox-img-wrap,
   #lightbox:not([data-lb-layout^="tablet"]).zoom-active #lightbox-img-wrap {
