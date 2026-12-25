@@ -35,6 +35,13 @@ export function isStackedLayout(): boolean {
   return layout === 'phone' || layout === 'tablet-portrait';
 }
 
+export function isDescClampedViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  const layout = getLightboxLayout();
+  if (layout === 'tablet-landscape') return false;
+  return layout === 'phone' || layout === 'tablet-portrait' || window.matchMedia('(max-width: 1023px), (max-height: 500px)').matches;
+}
+
 export function getDescToggleLabel(isExpanded: boolean): string {
   if (getLightboxLayout() === 'tablet-portrait') {
     return isExpanded ? 'less' : 'more';
@@ -363,9 +370,9 @@ export function updateLightboxDescPreview() {
   const fullHtml = desc.dataset.fullDesc ?? desc.innerHTML;
   desc.dataset.fullDesc = fullHtml;
 
-  // Clamping applies to stacked layouts (phone and tablet-portrait).
-  // Tablet-landscape and desktop have room in the side rail for full text without a toggle.
-  if (!isStackedLayout()) {
+  // Clamping applies to stacked layouts (phone, tablet-portrait, or narrow/short desktop viewports
+  // matching the CSS stacked media query). Tablet-landscape and desktop have room for full text.
+  if (!isDescClampedViewport()) {
     desc.innerHTML = fullHtml;
     desc.style.maxHeight = '';
     desc.classList.remove('desc-overflow', 'desc-expanded');
@@ -977,10 +984,15 @@ export function resetDescToggle() {
 function handleLightboxLayoutResize() {
   updateLightboxLayout();
   if (!domRefs.lightbox?.classList.contains('open')) return;
-  if (isStackedLayout()) {
+  if (isDescClampedViewport()) {
     updateLightboxDescPreview();
-    updateMobileImgWrapHeight(true);
-    updateLightboxPhotoMask();
+    if (isStackedLayout()) {
+      updateMobileImgWrapHeight(true);
+      updateLightboxPhotoMask();
+    } else {
+      updateMobileImgWrapHeight();
+      clearLightboxPhotoMask();
+    }
   } else {
     updateMobileImgWrapHeight();
     clearLightboxPhotoMask();

@@ -376,9 +376,19 @@
   :root {
     --liquid-edge-bleed: 40px;
   }
+}
 
+@media (hover: none) and (max-width: 639px), (hover: none) and (max-height: 500px) and (max-width: 900px) {
   #lightbox-close {
     display: none !important;
+  }
+}
+
+@media (hover: hover) and (max-width: 1023px), (hover: hover) and (max-height: 500px) {
+  #lightbox-close {
+    top: calc(0.9rem + var(--safe-top));
+    right: calc(1.25rem + env(safe-area-inset-right, 0px));
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
   }
 }
 
@@ -1301,6 +1311,7 @@ html.custom-cursor-enabled #lightbox-close::before {
 @media (hover: hover) and (max-width: 1023px),
 (hover: hover) and (max-height: 500px) {
   #lightbox:not([data-lb-layout^="tablet"]):not(.mode-motion) #lightbox-img-wrap {
+    top: calc(var(--safe-top, 0px) + 2.75rem);
     padding-bottom: calc(var(--lightbox-dock-collapsed-height, 190px) + 10px) !important;
   }
 }
