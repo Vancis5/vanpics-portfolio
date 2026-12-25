@@ -223,9 +223,11 @@
   display: none;
   /* Hidden by default to prevent compositor/loading flashes */
   position: fixed;
-  inset: calc(-1 * var(--liquid-edge-bleed));
-  width: calc(100vw + 2 * var(--liquid-edge-bleed));
-  height: calc(100vh + 2 * var(--liquid-edge-bleed));
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max(calc(100vw + 2 * var(--liquid-edge-bleed)), calc((100lvh + 2 * var(--liquid-edge-bleed)) * 1.6));
+  height: max(calc(100lvh + 2 * var(--liquid-edge-bleed)), calc((100vw + 2 * var(--liquid-edge-bleed)) / 1.6));
   z-index: -1;
   opacity: 0;
   transition: opacity 2.2s cubic-bezier(0.15, 1, 0.4, 1);
