@@ -161,14 +161,15 @@ html::-webkit-scrollbar {
   border-radius: 4px;
   pointer-events: none;
   opacity: 0;
-  transform: translateY(var(--scrollbar-year-y, 0px)) scale(0.9);
-  transition: opacity 0.25s ease, transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateY(var(--scrollbar-year-y, 0px));
+  scale: 0.9;
+  transition: opacity 0.25s ease, scale 0.15s cubic-bezier(0.16, 1, 0.3, 1);
   white-space: nowrap;
 }
 
 .custom-scrollbar-year.visible {
   opacity: 1;
-  transform: translateY(var(--scrollbar-year-y, 0px)) scale(1);
+  scale: 1;
 }
 
 body.lightbox-open #custom-scrollbar {

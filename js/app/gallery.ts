@@ -224,10 +224,10 @@ function updateGalleryScrollDirection() {
 let galleryScrollSaveTimer: any = null;
 let gallerySuppressScrollSave = false;
 
-function queueGalleryScrollMemory() {
+function queueGalleryScrollMemory(stuck: boolean) {
   if (gallerySuppressScrollSave) return;
   if (domRefs.lightbox && domRefs.lightbox.classList.contains('open')) return;
-  if (!isGalleryHeaderStuck()) return;
+  if (!stuck) return;
 
   if (galleryScrollSaveTimer) {
     window.clearTimeout(galleryScrollSaveTimer);
@@ -243,9 +243,8 @@ function queueGalleryScrollMemory() {
 
 let galleryHeaderWasStuck = false;
 
-function checkGalleryStickyScrollMemory() {
+function checkGalleryStickyScrollMemory(stuck: boolean) {
   if (gallerySuppressScrollSave) return;
-  let stuck = isGalleryHeaderStuck();
   if (!stuck && galleryHeaderWasStuck) {
     if (galleryScrollSaveTimer) {
       window.clearTimeout(galleryScrollSaveTimer);
@@ -258,8 +257,9 @@ function checkGalleryStickyScrollMemory() {
 
 function handleGalleryScroll() {
   updateGalleryScrollDirection();
-  checkGalleryStickyScrollMemory();
-  queueGalleryScrollMemory();
+  let stuck = gallerySuppressScrollSave ? false : isGalleryHeaderStuck();
+  checkGalleryStickyScrollMemory(stuck);
+  queueGalleryScrollMemory(stuck);
 }
 
 window.addEventListener('scroll', handleGalleryScroll, { passive: true });
