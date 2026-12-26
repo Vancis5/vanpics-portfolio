@@ -527,6 +527,7 @@ if (state.isMobile) {
       if (!lbEl.classList.contains('open')) return;
       if (state.isLightboxClosing || state.isLightboxDismissing) return;
       if (state.currentLightboxIsMotion || state.lbZoomLevel > 1) return;
+      if (resizeLockIdx !== null) return;
       if (window.isAutoRapidScrolling) return; // Prevent layout snaps during math interpolation
       if (touchSnapTimer) {
         clearTimeout(touchSnapTimer);
@@ -543,7 +544,7 @@ if (state.isMobile) {
       if (!lbEl.classList.contains('open')) return;
       if (state.isLightboxClosing || state.isLightboxDismissing) return;
       if (state.currentLightboxIsMotion || state.lbZoomLevel > 1) return;
-      if (state.isManuallyNavigating) return;
+      if (state.isManuallyNavigating || resizeLockIdx !== null) return;
 
       let content = domRefs.lightboxContent;
       if (content && content.classList.contains('desc-open')) {
@@ -714,16 +715,31 @@ if (state.isMobile) {
       updateLoading();
     });
 
-    // Re-align on resize/orientation change
+    // Re-align on resize/orientation change without letting transient scroll-snap shifts corrupt state.cur
+    let resizeLockIdx: number | null = null;
     let resizeTimer: any;
-    window.addEventListener('resize', function () {
+    function lockSlideForResize() {
+      if (!lbEl.classList.contains('open') || state.currentLightboxIsMotion) return;
+      if (resizeLockIdx === null) {
+        resizeLockIdx = state.cur;
+      }
+      if (touchSnapTimer) {
+        clearTimeout(touchSnapTimer);
+        touchSnapTimer = null;
+      }
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function() {
-        if (lbEl.classList.contains('open')) {
-          scrollToSlide(state.cur, false);
+      resizeTimer = setTimeout(function () {
+        const target = resizeLockIdx;
+        resizeLockIdx = null;
+        resizeTimer = null;
+        if (target !== null && lbEl.classList.contains('open') && !state.currentLightboxIsMotion) {
+          scrollToSlide(target, false);
         }
-      }, 150);
-    });
+      }, 180);
+    }
+    window.addEventListener('orientationchange', lockSlideForResize, { passive: true });
+    window.addEventListener('resize', lockSlideForResize, { passive: true });
+    window.visualViewport?.addEventListener('resize', lockSlideForResize, { passive: true });
 
     // ─── SWIPE DOWN TO DISMISS & PINCH TO ZOOM ───
     let dStartX = 0, dStartY = 0, dDY = 0;

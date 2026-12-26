@@ -992,11 +992,6 @@ function handleLightboxLayoutResize() {
     updateMobileImgWrapHeight(true);
     clearLightboxPhotoMask();
     showFilmstripIfReady();
-    if (state.isMobile && !state.currentLightboxIsMotion) {
-      requestAnimationFrame(() => {
-        window.dispatchEvent(new CustomEvent('lightbox-scroll-to', { detail: { index: state.cur, smooth: false } }));
-      });
-    }
     return;
   }
   if (isDescClampedViewport()) {
@@ -1004,11 +999,6 @@ function handleLightboxLayoutResize() {
     if (isStackedLayout()) {
       updateMobileImgWrapHeight(true);
       updateLightboxPhotoMask();
-      if (state.isMobile && !state.currentLightboxIsMotion) {
-        requestAnimationFrame(() => {
-          window.dispatchEvent(new CustomEvent('lightbox-scroll-to', { detail: { index: state.cur, smooth: false } }));
-        });
-      }
     } else {
       updateMobileImgWrapHeight();
       clearLightboxPhotoMask();
