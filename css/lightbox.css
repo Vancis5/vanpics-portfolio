@@ -1371,7 +1371,7 @@ html.custom-cursor-enabled #lightbox-close::before {
 /* Touch phone landscape: side-by-side layout (photo left, scrollable text right) above filmstrip */
 @media (hover: none) and (orientation: landscape) and (max-height: 500px) {
   #lightbox[data-lb-layout="phone"] #lightbox-content {
-    --lightbox-photo-area-height: calc(var(--app-height, 100vh) - (var(--safe-top, 0px) + 0.75rem) - (var(--lightbox-filmstrip-top-offset, var(--filmstrip-clearance)) + 0.75rem));
+    --lightbox-photo-area-height: calc(var(--app-height, 100vh) - (var(--safe-top, 0px) + 0.75rem) - (var(--lightbox-filmstrip-top-offset, var(--filmstrip-clearance)) + 1.25rem));
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     align-items: center;
@@ -1417,6 +1417,7 @@ html.custom-cursor-enabled #lightbox-close::before {
     max-width: 100%;
     max-height: 100% !important;
     aspect-ratio: var(--lightbox-photo-ratio, 1.5);
+    box-shadow: none;
     box-sizing: border-box;
   }
 
