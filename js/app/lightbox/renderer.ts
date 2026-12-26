@@ -999,6 +999,9 @@ function handleLightboxLayoutResize() {
     if (isStackedLayout()) {
       updateMobileImgWrapHeight(true);
       updateLightboxPhotoMask();
+      if (getLightboxLayout() === 'phone' && domRefs.lightboxContent?.classList.contains('desc-open')) {
+        hideFilmstripIfReady(true);
+      }
     } else {
       updateMobileImgWrapHeight();
       clearLightboxPhotoMask();

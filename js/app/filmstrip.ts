@@ -590,6 +590,15 @@ window.addEventListener('mouseup', function () {
 }, { passive: true });
 
 export function showFilmstrip() {
+  const lb = domRefs.lightbox;
+  const content = domRefs.lightboxContent;
+  const isPhonePortraitExpanded = lb?.dataset.lbLayout === 'phone'
+    && !window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches
+    && !!content?.classList.contains('desc-open');
+  if (isPhonePortraitExpanded) {
+    hideFilmstrip(true);
+    return;
+  }
   buildFilmstrip();
   updateFilmstrip();
   filmstripWrap.classList.add('visible');
