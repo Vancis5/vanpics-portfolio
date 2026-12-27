@@ -400,6 +400,9 @@ export function updateHeroOverlay(scrollPos?: number) {
     const textFadeRange = viewportH * 0.55;
     const textProgress = Math.min(1, Math.max(0, currentScroll / textFadeRange));
     heroIdentity.style.opacity = (1 - textProgress).toFixed(3);
+    heroIdentity.style.filter = prefersReducedMotion()
+      ? ''
+      : `blur(${(textProgress * 8).toFixed(2)}px)`;
   }
 }
 

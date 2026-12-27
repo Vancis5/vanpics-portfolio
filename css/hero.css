@@ -342,6 +342,28 @@
       transform: translateY(-16px);
     }
   }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #hero-identity {
+      will-change: opacity, transform, filter;
+      animation: fadeup 0.9s ease 1.2s forwards, hero-identity-scroll-fade-blur linear both;
+      animation-timeline: auto, scroll(root block);
+      animation-range: normal, 0px 55vh;
+    }
+
+    @keyframes hero-identity-scroll-fade-blur {
+      from {
+        opacity: 1;
+        transform: translateY(0);
+        filter: blur(0px);
+      }
+      to {
+        opacity: 0;
+        transform: translateY(-16px);
+        filter: blur(8px);
+      }
+    }
+  }
 }
 
 @keyframes fadeup {
@@ -373,12 +395,12 @@
 
 @media (min-width: 640px) {
   #hero-identity {
-    bottom: 48px;
+    bottom: clamp(24px, 3vw, 32px);
     left: 40px;
   }
 
   #hero-identity h1 {
-    font-size: clamp(40px, 5.7vw, 64px);
+    font-size: clamp(35px, 5vw, 56px);
     line-height: 0.95;
   }
 
@@ -390,8 +412,12 @@
 }
 
 @media (min-width: 1024px) {
+  #hero-identity {
+    bottom: 32px;
+  }
+
   #hero-identity h1 {
-    font-size: 64px;
+    font-size: 56px;
   }
 }
 
@@ -431,6 +457,20 @@
   #scroll-hint {
     bottom: 2.25rem;
     right: 2.25rem;
+  }
+
+  #scroll-hint::before {
+    content: '';
+    position: absolute;
+    inset: -44px -48px -44px -60px;
+    background: radial-gradient(
+      ellipse at 70% 65%,
+      rgba(9, 14, 17, 0.72) 0%,
+      rgba(9, 14, 17, 0.42) 42%,
+      rgba(9, 14, 17, 0) 75%
+    );
+    pointer-events: none;
+    z-index: -1;
   }
 }
 
