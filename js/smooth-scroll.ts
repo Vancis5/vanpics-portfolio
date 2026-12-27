@@ -74,7 +74,6 @@ export function initSmoothScroll(options: any = {}) {
 
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const updateStickyHeaderSurface = options.updateStickyHeaderSurface || function () {};
   const updateCustomScrollbar = options.updateCustomScrollbar || function () {};
   const updateHeroOverlay = options.updateHeroOverlay || function () {};
 
@@ -82,7 +81,6 @@ export function initSmoothScroll(options: any = {}) {
     const scrollPos = (typeof scroll === 'number') ? scroll : (window.scrollY || 0);
     state.heroScrollY = scrollPos;
     updateHeroOverlay(scrollPos);
-    updateStickyHeaderSurface();
     updateCustomScrollbar();
   }
 
