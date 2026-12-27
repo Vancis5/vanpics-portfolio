@@ -242,7 +242,12 @@ if (isMouseDevice) {
   const interactiveSelector = 'button, a, [role="button"], .photo-card, #scroll-hint, .carousel-item, .carousel-row img, .filmstrip-thumb, .lightbox-nav-arrow, media-button, media-play-button, media-seek-button, media-mute-button, media-fullscreen-button, media-time-slider, media-volume-slider, media-slider-thumb, [role="slider"], [commandfor]';
   document.addEventListener('mouseover', function (e) {
     const target = e.target as HTMLElement;
-    if (target && target.closest(interactiveSelector)) {
+    const hero = target ? target.closest('#hero') : null;
+    const inNoClick = Boolean(hero && window.innerWidth >= 640 && (() => {
+      const rect = hero.getBoundingClientRect();
+      return e.clientX < rect.left + rect.width * 0.35;
+    })());
+    if (target && !inNoClick && target.closest(interactiveSelector)) {
       ringScale = 1.57;
       ring.style.scale = '1.57';
       ring.style.borderColor = 'rgba(221,216,207,0.4)';

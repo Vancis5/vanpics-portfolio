@@ -103,13 +103,21 @@ test.describe('Hero carousel movement after interactions', () => {
     const row0 = page.locator('#row-0');
     const firstCarouselItem = row0.locator('.carousel-item').first();
     await expect(firstCarouselItem).toBeVisible();
+    await expect(page.locator('#loader')).toBeHidden({ timeout: 10000 });
 
     const getTransform = async () => {
       return await row0.evaluate((el) => el.style.transform);
     };
 
-    // Open lightbox by clicking the carousel item (force: true because carousel is animating)
-    await firstCarouselItem.click({ force: true });
+    // Open lightbox by clicking a carousel item right of the left 35% no-click zone
+    const heroBox = await page.locator('#hero').boundingBox();
+    expect(heroBox).toBeTruthy();
+    if (heroBox) {
+      const clickX = heroBox.x + heroBox.width * 0.65;
+      const clickY = heroBox.y + heroBox.height * 0.2;
+      await page.mouse.move(clickX, clickY);
+      await page.mouse.click(clickX, clickY);
+    }
     const lightbox = page.locator('#lightbox');
     await expect(lightbox).toHaveClass(/open/);
 
@@ -134,6 +142,7 @@ test.describe('Hero carousel movement after interactions', () => {
     const row0 = page.locator('#row-0');
     const firstCarouselItem = row0.locator('.carousel-item').first();
     await expect(firstCarouselItem).toBeVisible();
+    await expect(page.locator('#loader')).toBeHidden({ timeout: 10000 });
 
     const getTransform = async () => {
       return await row0.evaluate((el) => el.style.transform);
@@ -156,5 +165,61 @@ test.describe('Hero carousel movement after interactions', () => {
     const postClose2 = await getTransform();
 
     expect(postClose1).not.toBe(postClose2);
+  });
+
+  test('left 35% of hero blocks click/hover while allowing drag and right-side clicks', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#hero-identity h1')).toHaveText('vanpics');
+
+    const hero = page.locator('#hero');
+    const row0 = page.locator('#row-0');
+    const lightbox = page.locator('#lightbox');
+    await expect(row0).toBeVisible();
+    await expect(page.locator('#loader')).toBeHidden({ timeout: 10000 });
+
+    const heroBox = await hero.boundingBox();
+    expect(heroBox).toBeTruthy();
+    if (!heroBox) return;
+
+    const leftX = heroBox.x + heroBox.width * 0.15;
+    const midY = heroBox.y + heroBox.height * 0.2;
+
+    // Hover + click inside left 35% -> no lightbox, no-click class active, ring not expanded
+    await page.mouse.move(leftX, midY);
+    await expect(hero).toHaveClass(/hero-in-noclick/);
+    const leftRingScale = await page.evaluate(() => {
+      const ring = document.getElementById('cursor-ring');
+      return ring ? getComputedStyle(ring).scale : '1';
+    });
+    expect(leftRingScale).not.toBe('1.57');
+    const leftCursorWithoutCustom = await page.evaluate(() => {
+      const root = document.documentElement;
+      const had = root.classList.contains('custom-cursor-enabled');
+      root.classList.remove('custom-cursor-enabled');
+      const val = getComputedStyle(document.getElementById('row-0')).cursor;
+      if (had) root.classList.add('custom-cursor-enabled');
+      return val;
+    });
+    expect(leftCursorWithoutCustom).toBe('default');
+
+    await page.mouse.click(leftX, midY);
+    await expect(lightbox).not.toHaveClass(/open/);
+
+    // Drag starting inside left 35% still moves the row
+    const beforeDrag = await row0.evaluate((el) => el.style.transform);
+    await page.mouse.move(leftX, midY);
+    await page.mouse.down();
+    await page.mouse.move(leftX + 120, midY, { steps: 5 });
+    await page.mouse.up();
+    const afterDrag = await row0.evaluate((el) => el.style.transform);
+    expect(afterDrag).not.toBe(beforeDrag);
+
+    // Move right of 35% -> no-click class clears and clicking opens lightbox
+    const rightX = heroBox.x + heroBox.width * 0.65;
+    await page.mouse.move(rightX, midY);
+    await expect(hero).not.toHaveClass(/hero-in-noclick/);
+    await page.mouse.click(rightX, midY);
+    await expect(lightbox).toHaveClass(/open/);
   });
 });

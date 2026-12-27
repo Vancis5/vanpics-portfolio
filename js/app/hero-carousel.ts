@@ -196,8 +196,9 @@ export function buildCarousel(isRebuild = false): Promise<void> {
           }
         }
 
-        wrapper.addEventListener('click', function (_e) {
+        wrapper.addEventListener('click', function (e) {
           if (globalHasDragged) return;
+          if (e.detail > 0 && isInHeroNoClickZone(e.clientX)) return;
           let targetCat = (p.category === 'figures') ? 'figures' : 'all';
           if (state.currentCategory === targetCat) {
             let idx = state.activePhotos.findIndex((item: any) => (item.id && item.id === p.id) || item.src === p.src);
@@ -352,6 +353,26 @@ export function tick(timestamp: number) {
   }
 
   state.heroRafId = requestAnimationFrame(tick);
+}
+
+const HERO_NOCLICK_RATIO = 0.35;
+
+function isInHeroNoClickZone(clientX: number): boolean {
+  const hero = document.getElementById('hero');
+  if (!hero || window.innerWidth < 640) return false;
+  const rect = hero.getBoundingClientRect();
+  return clientX < rect.left + rect.width * HERO_NOCLICK_RATIO;
+}
+
+const heroSection = document.getElementById('hero');
+if (heroSection) {
+  heroSection.addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    heroSection.classList.toggle('hero-in-noclick', isInHeroNoClickZone(e.clientX));
+  }, { passive: true });
+  heroSection.addEventListener('pointerleave', function () {
+    heroSection.classList.remove('hero-in-noclick');
+  }, { passive: true });
 }
 
 let lastHeroScroll = -1;
