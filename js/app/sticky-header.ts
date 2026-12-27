@@ -15,21 +15,29 @@ function initStickyHeaderObserver() {
   const updateHeaderHeight = () => {
     document.documentElement.style.setProperty('--gallery-header-height', `${header.offsetHeight}px`);
   };
-  updateHeaderHeight();
-  window.addEventListener('resize', updateHeaderHeight, { passive: true });
+  let observer: IntersectionObserver | null = null;
+  const setupObserver = () => {
+    if (observer) observer.disconnect();
+    const stickyTop = parseFloat(window.getComputedStyle(header).top) || 0;
+    observer = new IntersectionObserver((entries) => {
+      const entry = entries[0];
+      const stuck = entry.intersectionRatio < 1 && entry.boundingClientRect.top <= stickyTop;
+      document.body.classList.toggle('gallery-header-stuck', stuck);
+    }, {
+      threshold: [1],
+      rootMargin: `-${stickyTop + 1}px 0px 0px 0px`
+    });
+    observer.observe(header);
+  };
 
-  const stickyTop = parseFloat(window.getComputedStyle(header).top) || 0;
+  const handleResize = () => {
+    updateHeaderHeight();
+    setupObserver();
+  };
 
-  const observer = new IntersectionObserver((entries) => {
-    const entry = entries[0];
-    const stuck = entry.intersectionRatio < 1 && entry.boundingClientRect.top <= stickyTop;
-    document.body.classList.toggle('gallery-header-stuck', stuck);
-  }, {
-    threshold: [1],
-    rootMargin: `-${stickyTop + 1}px 0px 0px 0px`
-  });
-
-  observer.observe(header);
+  handleResize();
+  window.addEventListener('resize', handleResize, { passive: true });
+  window.addEventListener('orientationchange', handleResize, { passive: true });
 }
 
 export function updateStickyHeaderSurface() {
