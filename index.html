@@ -12,34 +12,7 @@
 
   <!-- Google tag (gtag.js): command queue is set up now, the library itself loads after first
        interaction or ~4s after window load, so it stays off the critical path / TBT window. -->
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-9M9YVFSC07');
-
-    (function () {
-      var loaded = false;
-      var evts = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
-      function load() {
-        if (loaded) return;
-        loaded = true;
-        evts.forEach(function (t) { removeEventListener(t, load, true); });
-        var s = document.createElement('script');
-        s.async = true;
-        s.crossOrigin = 'anonymous';
-        s.src = 'https://www.googletagmanager.com/gtag/js?id=G-9M9YVFSC07';
-        document.head.appendChild(s);
-      }
-      function idle() {
-        if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2000 });
-        else load();
-      }
-      evts.forEach(function (t) { addEventListener(t, load, { capture: true, passive: true }); });
-      if (document.readyState === 'complete') setTimeout(idle, 4000);
-      else addEventListener('load', function () { setTimeout(idle, 4000); });
-    })();
-  </script>
+  <script src="/js/gtag-init.js"></script>
 
   <style>
     :root {
@@ -173,34 +146,7 @@
       visibility: hidden !important;
     }
   </style>
-  <script>
-    (function() {
-      function markFontsReady() {
-        document.documentElement.classList.add('fonts-ready');
-      }
-
-      if ('fonts' in document) {
-        window.__fontsReady = Promise.all([
-          document.fonts.load('400 1em "Cormorant Garamond"'),
-          document.fonts.load('italic 400 1em "Cormorant Garamond"'),
-          document.fonts.load('300 1em "Cormorant Garamond"'),
-          document.fonts.load('italic 300 1em "Cormorant Garamond"'),
-          document.fonts.load('400 1em "DM Mono"'),
-          document.fonts.load('300 1em "DM Mono"'),
-          document.fonts.ready
-        ]).then(function() {
-          markFontsReady();
-          return true;
-        }).catch(function() {
-          markFontsReady();
-          return false;
-        });
-      } else {
-        markFontsReady();
-        window.__fontsReady = Promise.resolve(true);
-      }
-    })();
-  </script>
+  <script src="/js/fonts-ready.js"></script>
   <link rel="preload" href="css/base.css" as="style">
   <link rel="preload" href="css/hero.css" as="style">
   <link rel="preload" href="css/gallery.css" as="style">

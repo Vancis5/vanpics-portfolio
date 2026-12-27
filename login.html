@@ -5,11 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <title>vanpics: darkroom</title>
-  <script>
-    if (sessionStorage.getItem('vanpics_auth_curtain')) {
-      document.documentElement.classList.add('has-auth-curtain');
-    }
-  </script>
+  <script src="/js/login-curtain.js"></script>
   <style>
     html.has-auth-curtain { background: #111111; }
     html.has-auth-curtain body { visibility: hidden; }
