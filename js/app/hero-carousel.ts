@@ -9,6 +9,11 @@ import { getPhotoAspectRatio, setupImagePlaceholderFallback } from './utils.js';
 // CAROUSEL
 let ROW_CONFIG = [{ dir: -1 }, { dir: 1 }, { dir: -1 }];
 const ROW_SPEED_MULTIPLIERS = [1, 0.8, 0.65];
+const REDUCED_MOTION_OFFSETS = [0, -0.37, -0.68];
+
+function prefersReducedMotion(): boolean {
+  return Boolean(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
 
 // Custom horizontal focus points (object-position) for carousel images.
 // Maps photo filename to an object-position value (e.g. '30% center', 'left center', etc.).
@@ -20,7 +25,7 @@ const CAROUSEL_FOCUS_POINTS: Record<string, string> = {
 let CAROUSEL_CONFIG = APP_CONFIG.carousel;
 
 function computeCruiseSpeed(): number {
-  if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (prefersReducedMotion()) {
     return 0;
   }
   return state.isMobile
@@ -241,7 +246,9 @@ export function buildCarousel(isRebuild = false): Promise<void> {
           let pct = rowState[ri].offset / oldSetWidth;
           rowState[ri].offset = pct * newSetWidth;
         } else if (!isRebuild) {
-          rowState[ri].offset = ROW_CONFIG[ri].dir === 1 ? -newSetWidth : 0;
+          rowState[ri].offset = prefersReducedMotion()
+            ? (REDUCED_MOTION_OFFSETS[ri] ?? 0) * newSetWidth
+            : (ROW_CONFIG[ri].dir === 1 ? -newSetWidth : 0);
         }
       });
       rowState.forEach(function (st, idx) {
@@ -299,7 +306,10 @@ export function tick(timestamp: number) {
     let targetSpeed = (isLifting && !isHeroPaused) ? getCurrentSpeed(easeFrame) : 0;
     if (isLifting && !isHeroPaused && easeFrame < EASE_FRAMES + 10) easeFrame += frameScale;
 
-    let px = [state.heroScrollY * 0.18, -state.heroScrollY * 0.12, state.heroScrollY * 0.22];
+    const reducedMotion = prefersReducedMotion();
+    let px = reducedMotion
+      ? [0, 0, 0]
+      : [state.heroScrollY * 0.18, -state.heroScrollY * 0.12, state.heroScrollY * 0.22];
 
     let decayFactor = Math.pow(cachedFriction, frameScale);
 
@@ -446,7 +456,10 @@ function onTouchMove(e: TouchEvent) {
       while (rawOffset > 0) { rawOffset -= setWidth; dragWrapAdjust -= setWidth; }
     }
     rowState[ri].offset = rawOffset;
-    let px = [state.heroScrollY * 0.18, -state.heroScrollY * 0.12, state.heroScrollY * 0.22];
+    const reducedMotion = prefersReducedMotion();
+    let px = reducedMotion
+      ? [0, 0, 0]
+      : [state.heroScrollY * 0.18, -state.heroScrollY * 0.12, state.heroScrollY * 0.22];
     let rows = domRefs.heroRows;
     if (ri < rows.length) {
       rows[ri].style.transform = 'translate3d(' + (rawOffset + px[ri]) + 'px, 0, 0)';
