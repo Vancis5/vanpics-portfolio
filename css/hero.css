@@ -336,17 +336,27 @@
   left: 1.5rem;
   max-width: calc(100% - 5.5rem);
   z-index: 5;
-  opacity: 0;
-  transform: translateY(6px);
-  animation: fadeup 0.9s ease 1.2s forwards;
   will-change: opacity, transform;
 }
 
+#hero-identity h1,
+#hero-identity p {
+  opacity: 0;
+  transform: translateY(6px);
+  filter: blur(10px);
+  will-change: opacity, transform, filter;
+}
+
+body.hero-revealed #hero-identity h1,
+body.hero-revealed #hero-identity p {
+  animation: fadeup-blur 2s cubic-bezier(0.16, 1, 0.3, 1) 0.4s forwards;
+}
+
 @supports (animation-timeline: scroll()) {
-  #hero-identity {
-    animation: fadeup 0.9s ease 1.2s forwards, hero-identity-scroll-fade linear both;
-    animation-timeline: auto, scroll(root block);
-    animation-range: normal, 0px 55vh;
+  body.hero-revealed #hero-identity {
+    animation: hero-identity-scroll-fade linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0px 55vh;
   }
 
   @keyframes hero-identity-scroll-fade {
@@ -361,11 +371,11 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    #hero-identity {
+    body.hero-revealed #hero-identity {
       will-change: opacity, transform, filter;
-      animation: fadeup 0.9s ease 1.2s forwards, hero-identity-scroll-fade-blur linear both;
-      animation-timeline: auto, scroll(root block);
-      animation-range: normal, 0px 55vh;
+      animation: hero-identity-scroll-fade-blur linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 55vh;
     }
 
     @keyframes hero-identity-scroll-fade-blur {
@@ -387,6 +397,19 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes fadeup-blur {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0px);
   }
 }
 
@@ -444,7 +467,8 @@
   right: 1.5rem;
   z-index: 5;
   opacity: 0;
-  animation: fadeup 0.9s ease 1.6s forwards;
+  transform: translateY(6px);
+  filter: blur(10px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -454,8 +478,12 @@
   transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+body.hero-revealed #scroll-hint {
+  animation: fadeup-blur 2s cubic-bezier(0.16, 1, 0.3, 1) 0.7s forwards;
+}
+
 #scroll-hint.faded-out {
-  animation: fadeOutHint 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  animation: fadeOutHint 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   pointer-events: none !important;
 }
 
@@ -463,33 +491,24 @@
   from {
     opacity: 1;
     transform: translateY(0);
-    filter: blur(0px);
   }
   to {
     opacity: 0;
     transform: translateY(10px);
-    filter: blur(8px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  @keyframes fadeOutHint {
-    from {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    to {
-      opacity: 0;
-      transform: translateY(10px);
-    }
   }
 }
 
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
-    #scroll-hint:not(.faded-out) {
+    body.hero-revealed #scroll-hint {
       will-change: opacity, transform, filter;
-      animation: fadeup 0.9s ease 1.6s forwards, scroll-hint-scroll-blur linear both;
+      animation: fadeup-blur 2s cubic-bezier(0.16, 1, 0.3, 1) 0.7s forwards, scroll-hint-scroll-blur linear both;
+      animation-timeline: auto, scroll(root block);
+      animation-range: normal, 0px 55vh;
+    }
+
+    #scroll-hint.faded-out {
+      animation: fadeOutHint 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards, scroll-hint-scroll-blur linear both;
       animation-timeline: auto, scroll(root block);
       animation-range: normal, 0px 55vh;
     }
@@ -543,9 +562,10 @@
 }
 
 .scroll-line {
-  width: 1px;
-  height: 28px;
-  background: linear-gradient(to bottom, var(--text-faint), transparent);
+  width: 2px;
+  height: 32px;
+  border-radius: 1px;
+  background: linear-gradient(to bottom, rgba(var(--text-rgb), 0.55), transparent);
   animation: scrollpulse 2s ease-in-out infinite;
 }
 

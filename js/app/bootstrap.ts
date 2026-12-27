@@ -27,6 +27,7 @@ function liftLoader() {
     loader.classList.add('lifting');
   }
   triggerExposurePulse();
+  document.body.classList.add('hero-revealed');
   setTimeout(function () { if (loader) loader.style.display = 'none'; }, LOADER_CONFIG.liftDuration);
   setTimeout(function () {
     if (typeof window.requestIdleCallback === 'function') {
