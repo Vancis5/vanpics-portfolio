@@ -1,4 +1,4 @@
-import { corsHeaders, errorResponse, jsonResponse, applyCors, applyPublicMediaCors, publicMediaCorsHeaders } from './http.js';
+import { corsHeaders, errorResponse, jsonResponse, applyCors, applyPublicMediaCors, publicMediaCorsHeaders, hasValidAdminToken } from './http.js';
 import {
   extensionForContentType,
   inferContentType,
@@ -161,7 +161,7 @@ export async function serveMedia(request, env, params, ctx) {
 export async function listPhotos(request, env, params, ctx) {
   const url = new URL(request.url);
   const { limit, offset } = parsePagination(url.searchParams);
-  const bypassCache = url.searchParams.has('_t');
+  const bypassCache = url.searchParams.has('_t') && await hasValidAdminToken(request, env);
   const cache = caches.default;
   const canonicalUrl = `${url.origin}${url.pathname}?limit=${limit}&offset=${offset}`;
   const cacheReq = new Request(canonicalUrl, { method: 'GET' });
@@ -202,7 +202,7 @@ export async function listPhotos(request, env, params, ctx) {
 export async function listVideos(request, env, params, ctx) {
   const url = new URL(request.url);
   const { limit, offset } = parsePagination(url.searchParams);
-  const bypassCache = url.searchParams.has('_t');
+  const bypassCache = url.searchParams.has('_t') && await hasValidAdminToken(request, env);
   const cache = caches.default;
   const canonicalUrl = `${url.origin}${url.pathname}?limit=${limit}&offset=${offset}`;
   const cacheReq = new Request(canonicalUrl, { method: 'GET' });

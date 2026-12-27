@@ -1,9 +1,10 @@
 import { API_BASE_URL } from './utils.js';
 
-export async function fetchArchives() {
+export async function fetchArchives(token?: string) {
+  const headers: HeadersInit | undefined = token ? { 'X-Admin-Token': token } : undefined;
   const [photosRes, videosRes] = await Promise.all([
-    fetch(`${API_BASE_URL}/api/photos?limit=500&_t=${Date.now()}`),
-    fetch(`${API_BASE_URL}/api/videos?limit=500&_t=${Date.now()}`)
+    fetch(`${API_BASE_URL}/api/photos?limit=500&_t=${Date.now()}`, { headers }),
+    fetch(`${API_BASE_URL}/api/videos?limit=500&_t=${Date.now()}`, { headers })
   ]);
 
   if (!photosRes.ok || !videosRes.ok) throw new Error('API server down');

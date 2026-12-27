@@ -54,7 +54,7 @@ export function renderArchives() {
 export async function loadArchives() {
   const itemsContainer = document.getElementById('items-container');
   try {
-    const data = await fetchArchives();
+    const data = await fetchArchives(getAdminToken());
 
     globalArchivesList = [
       ...data.photos.map((p: any) => ({ ...p, type: 'photo' })),

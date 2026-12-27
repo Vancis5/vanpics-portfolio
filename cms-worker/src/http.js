@@ -300,6 +300,15 @@ export async function logAuthEvent(db, ip, action, details) {
   }
 }
 
+export async function hasValidAdminToken(request, env) {
+  if (!env.JWT_SECRET) return false;
+  const adminToken = request.headers.get('X-Admin-Token');
+  if (!adminToken || adminToken.length > 512) return false;
+  if (adminToken.split('.').length !== 3) return false;
+  const payload = await verifyJWT(adminToken, env.JWT_SECRET);
+  return Boolean(payload && payload.exp && payload.exp > Math.floor(Date.now() / 1000));
+}
+
 export async function assertAdmin(request, env) {
   if (!env.ADMIN_SECRET) {
     return { ok: false, status: 503, error: 'admin secret is not configured' };
