@@ -8,6 +8,7 @@ import { getPhotoAspectRatio, setupImagePlaceholderFallback } from './utils.js';
 
 // CAROUSEL
 let ROW_CONFIG = [{ dir: -1 }, { dir: 1 }, { dir: -1 }];
+const ROW_SPEED_MULTIPLIERS = [1, 0.8, 0.65];
 
 // Custom horizontal focus points (object-position) for carousel images.
 // Maps photo filename to an object-position value (e.g. '30% center', 'left center', etc.).
@@ -309,7 +310,7 @@ export function tick(timestamp: number) {
         return;
       }
 
-      let targetVel = targetSpeed * rowSt.dir;
+      let targetVel = targetSpeed * rowSt.dir * (ROW_SPEED_MULTIPLIERS[ri] ?? 1);
 
       if (rowSt.hasMomentum) {
         rowSt.velocity = targetVel + (rowSt.velocity - targetVel) * decayFactor;
