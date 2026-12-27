@@ -375,10 +375,10 @@
 
 #hero-identity h1 {
   font-family: var(--font-serif);
-  font-weight: 400;
+  font-weight: 500;
   font-size: clamp(1.75rem, 7vw, 2.25rem);
   line-height: 0.98;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   color: var(--text);
 }
 
