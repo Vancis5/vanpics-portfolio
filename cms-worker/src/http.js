@@ -230,29 +230,41 @@ export async function ensureAuthSchema(db) {
     authSchemaEnsured = true;
   } catch (err) {
     console.error('ensureAuthSchema error:', err);
-    authSchemaEnsured = true;
   }
 }
 
-export async function checkRateLimit(db, ip, lockoutMs = 15 * 60 * 1000, maxAttempts = 5) {
-  if (!db || !ip) return { allowed: true };
+export async function reserveLoginAttempt(db, ip, lockoutMs = 15 * 60 * 1000, maxAttempts = 5) {
+  if (!db || !ip) return { allowed: false, unavailable: true };
   const now = Date.now();
   try {
-    const row = await db.prepare(
-      `SELECT attempts, last_attempt FROM rate_limits WHERE ip = ?`
-    ).bind(ip).first();
+    const row = await db.prepare(`
+      INSERT INTO rate_limits (ip, attempts, last_attempt)
+      VALUES (?, 1, ?)
+      ON CONFLICT(ip) DO UPDATE SET
+        attempts = CASE WHEN (? - last_attempt) >= ? THEN 1 ELSE attempts + 1 END,
+        last_attempt = CASE
+          WHEN (? - last_attempt) >= ? THEN ?
+          WHEN attempts >= ? THEN last_attempt
+          ELSE ?
+        END
+      RETURNING attempts, last_attempt
+    `).bind(ip, now, now, lockoutMs, now, lockoutMs, now, maxAttempts, now).first();
 
-    if (row && row.attempts >= maxAttempts) {
-      const elapsed = now - row.last_attempt;
-      if (elapsed < lockoutMs) {
-        const remainingSec = Math.ceil((lockoutMs - elapsed) / 1000);
-        return { allowed: false, remainingSec };
-      }
+    if (!row) {
+      return { allowed: false, unavailable: true };
     }
+
+    if (row.attempts > maxAttempts) {
+      const elapsed = now - row.last_attempt;
+      const remainingSec = Math.max(1, Math.ceil((lockoutMs - elapsed) / 1000));
+      return { allowed: false, remainingSec };
+    }
+
+    return { allowed: true };
   } catch (err) {
-    console.error('checkRateLimit error:', err);
+    console.error('reserveLoginAttempt error:', err);
+    return { allowed: false, unavailable: true };
   }
-  return { allowed: true };
 }
 
 export async function recordLoginAttempt(db, ip, success, lockoutMs = 15 * 60 * 1000) {
@@ -325,8 +337,11 @@ export async function assertAdmin(request, env) {
 
   if (env.DB) {
     await ensureAuthSchema(env.DB);
-    const rateLimit = await checkRateLimit(env.DB, ip, lockoutTime, maxAttempts);
+    const rateLimit = await reserveLoginAttempt(env.DB, ip, lockoutTime, maxAttempts);
     if (!rateLimit.allowed) {
+      if (rateLimit.unavailable) {
+        return { ok: false, status: 503, error: 'rate limit unavailable' };
+      }
       await logAuthEvent(env.DB, ip, 'rate_limited', `Locked out for ${rateLimit.remainingSec}s`);
       return {
         ok: false,
@@ -353,7 +368,6 @@ export async function assertAdmin(request, env) {
 
   if (mismatch !== 0) {
     if (env.DB) {
-      await recordLoginAttempt(env.DB, ip, false, lockoutTime);
       await logAuthEvent(env.DB, ip, 'login_failed', 'invalid admin token attempt');
     }
     return { ok: false, status: 401, error: 'unauthorized: invalid admin token' };
