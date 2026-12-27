@@ -320,7 +320,8 @@ button:focus-visible,
   top: 0;
   z-index: 8;
   background: var(--bg);
-  padding: 14px 0;
+  margin: 0 -48px;
+  padding: 14px 48px;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -1792,9 +1793,10 @@ body.modal-open {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
-    margin-bottom: 12px;
-    width: 100%;
-    max-width: 100%;
+    margin: 0 -20px 12px;
+    padding: 14px 20px;
+    width: calc(100% + 40px);
+    max-width: calc(100% + 40px);
     min-width: 0;
   }
   .search-field {
