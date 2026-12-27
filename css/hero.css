@@ -38,6 +38,23 @@
   #hero::before {
     display: none;
   }
+
+  #hero::after {
+    width: clamp(280px, 30vw, 440px);
+    background: linear-gradient(
+      to left,
+      rgba(9, 14, 17, 0.95) 0%,
+      rgba(9, 14, 17, 0.78) 18%,
+      rgba(9, 14, 17, 0.52) 38%,
+      rgba(9, 14, 17, 0.24) 60%,
+      rgba(9, 14, 17, 0.07) 80%,
+      rgba(9, 14, 17, 0) 100%
+    );
+    -webkit-backdrop-filter: saturate(0.3);
+    backdrop-filter: saturate(0.3);
+    -webkit-mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.65) 35%, transparent 98%);
+    mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.65) 35%, transparent 98%);
+  }
 }
 
 @media (max-width: 639px) {
@@ -80,8 +97,8 @@
   .hero-blur-1 {
     right: auto;
     width: 44.8%;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px) saturate(0.65);
+    backdrop-filter: blur(6px) saturate(0.65);
     -webkit-mask-image: linear-gradient(to right, #000 0%, #000 62.5%, transparent 100%);
     mask-image: linear-gradient(to right, #000 0%, #000 62.5%, transparent 100%);
   }
@@ -89,8 +106,8 @@
   .hero-blur-2 {
     right: auto;
     width: 37.6%;
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px) saturate(0.3);
+    backdrop-filter: blur(16px) saturate(0.3);
     -webkit-mask-image: linear-gradient(to right, #000 0%, #000 55.3%, transparent 100%);
     mask-image: linear-gradient(to right, #000 0%, #000 55.3%, transparent 100%);
   }
@@ -494,6 +511,11 @@
     right: 2.25rem;
   }
 
+  #scroll-hint span {
+    font-size: 14px;
+    letter-spacing: 0.04em;
+  }
+
   #scroll-hint::before {
     content: '';
     position: absolute;
@@ -511,9 +533,11 @@
 
 #scroll-hint span {
   font-family: var(--font-mono);
-  font-size: 0.57rem;
-  letter-spacing: 0.18em;
-  color: rgba(var(--text-rgb), 0.60);
+  font-weight: 400;
+  font-size: clamp(0.68rem, 2.6vw, 0.78rem);
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  color: rgba(var(--text-rgb), 0.78);
   text-transform: lowercase;
   text-shadow: var(--hero-text-shadow);
 }
