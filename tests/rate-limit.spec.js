@@ -136,3 +136,13 @@ test('assertAdmin fails closed when rate limit query errors', async () => {
   expect(res.ok).toBe(false);
   expect(res.status).toBe(503);
 });
+
+test('assertAdmin returns 503 when JWT_SECRET is missing', async () => {
+  const db = createSqliteD1();
+  const res = await assertAdmin(makeReq('super-secret-password', '192.0.2.100'), {
+    ADMIN_SECRET: 'super-secret-password',
+    DB: db,
+  });
+  expect(res.ok).toBe(false);
+  expect(res.status).toBe(503);
+});

@@ -304,6 +304,9 @@ export async function assertAdmin(request, env) {
   if (!env.ADMIN_SECRET) {
     return { ok: false, status: 503, error: 'admin secret is not configured' };
   }
+  if (!env.JWT_SECRET) {
+    return { ok: false, status: 503, error: 'jwt secret is not configured' };
+  }
 
   const adminToken = request.headers.get('X-Admin-Token');
   if (!adminToken) {
@@ -315,7 +318,7 @@ export async function assertAdmin(request, env) {
     return { ok: false, status: 401, error: 'unauthorized: invalid admin token' };
   }
 
-  const jwtSecret = env.JWT_SECRET || env.ADMIN_SECRET;
+  const jwtSecret = env.JWT_SECRET;
 
   // 1. If it's a JWT, verify the signature & expiry
   const parts = adminToken.split('.');

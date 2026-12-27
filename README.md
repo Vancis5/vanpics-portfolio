@@ -39,6 +39,23 @@ google photos felt too impersonal for the pictures i actually care about. so i b
 
 dev: `npm install && npm run dev`
 
+### cms worker local dev
+
+copy `cms-worker/.dev.vars.example` to `cms-worker/.dev.vars` and set both `ADMIN_SECRET` and `JWT_SECRET` (no fallback between them; worker returns `503` if `JWT_SECRET` is missing). then run:
+
+```sh
+cd cms-worker
+npx wrangler dev
+```
+
+in production, set both secrets with wrangler before deploying:
+
+```sh
+cd cms-worker
+npx wrangler secret put ADMIN_SECRET
+npx wrangler secret put JWT_SECRET
+```
+
 <!-- TODO: if the darkroom CMS (workers, d1, r2) or the webgl effects live in this repo, add them to the list above. if they live elsewhere, link that repo here. delete this comment either way -->
 
 ## license
