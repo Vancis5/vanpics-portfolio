@@ -400,7 +400,7 @@
   }
 
   #hero-identity h1 {
-    font-size: clamp(35px, 5vw, 56px);
+    font-size: clamp(32px, 4.3vw, 48px);
     line-height: 0.95;
   }
 
@@ -417,7 +417,7 @@
   }
 
   #hero-identity h1 {
-    font-size: 56px;
+    font-size: 48px;
   }
 }
 
@@ -446,10 +446,45 @@
   from {
     opacity: 1;
     transform: translateY(0);
+    filter: blur(0px);
   }
   to {
     opacity: 0;
     transform: translateY(10px);
+    filter: blur(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes fadeOutHint {
+    from {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    #scroll-hint:not(.faded-out) {
+      will-change: opacity, transform, filter;
+      animation: fadeup 0.9s ease 1.6s forwards, scroll-hint-scroll-blur linear both;
+      animation-timeline: auto, scroll(root block);
+      animation-range: normal, 0px 55vh;
+    }
+
+    @keyframes scroll-hint-scroll-blur {
+      from {
+        filter: blur(0px);
+      }
+      to {
+        filter: blur(8px);
+      }
+    }
   }
 }
 

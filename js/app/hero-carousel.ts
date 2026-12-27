@@ -395,14 +395,19 @@ export function updateHeroOverlay(scrollPos?: number) {
     domRefs.heroOverlay.style.setProperty('--hero-overlay-opacity', progress.toFixed(3));
   }
 
+  const textFadeRange = viewportH * 0.55;
+  const textProgress = Math.min(1, Math.max(0, currentScroll / textFadeRange));
+  const blurValue = prefersReducedMotion() ? '' : `blur(${(textProgress * 8).toFixed(2)}px)`;
+
   const heroIdentity = document.getElementById('hero-identity');
   if (heroIdentity) {
-    const textFadeRange = viewportH * 0.55;
-    const textProgress = Math.min(1, Math.max(0, currentScroll / textFadeRange));
     heroIdentity.style.opacity = (1 - textProgress).toFixed(3);
-    heroIdentity.style.filter = prefersReducedMotion()
-      ? ''
-      : `blur(${(textProgress * 8).toFixed(2)}px)`;
+    heroIdentity.style.filter = blurValue;
+  }
+
+  const scrollHint = document.getElementById('scroll-hint');
+  if (scrollHint) {
+    scrollHint.style.filter = blurValue;
   }
 }
 
