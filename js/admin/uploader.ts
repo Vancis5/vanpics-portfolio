@@ -1,6 +1,7 @@
 import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, plaintextToHtml } from './utils.js';
 import { uploadArchiveItem } from './api.js';
 import { resizeImage } from './pipeline.js';
+import { stripVideoMetadata } from './video-metadata.js';
 import { openDialog, closeDialog, isMobileModalView, formatBytes, confirmDiscardChanges } from './ui.js';
 import { toast } from './toast.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
@@ -178,6 +179,9 @@ async function processImagePipeline(imgSrc: string) {
 }
 
 async function processVideoPipeline(videoFile: File, objectUrl: string) {
+  processedVideoBlob = null;
+  checkFormState();
+
   const videoEl = document.createElement('video');
   videoEl.preload = 'metadata';
   try {
@@ -186,14 +190,27 @@ async function processVideoPipeline(videoFile: File, objectUrl: string) {
       videoEl.onerror = () => reject(new Error('video metadata failed'));
       videoEl.src = objectUrl;
     });
+    if (selectedVideoFile !== videoFile) return;
     if (videoEl.videoWidth && videoEl.videoHeight) {
       computedAspectRatio = parseFloat((videoEl.videoWidth / videoEl.videoHeight).toFixed(4));
     }
-    processedVideoBlob = videoFile;
-    setInlineError('upload-video-error', '');
   } catch {
+    if (selectedVideoFile !== videoFile) return;
     processedVideoBlob = null;
-    setInlineError('upload-video-error', 'unsupported or unreadable video file');
+    setInlineError('upload-video-error', 'unsupported or unreadable video file', 'drop-zone-video');
+    checkFormState();
+    return;
+  }
+
+  try {
+    const cleaned = await stripVideoMetadata(videoFile);
+    if (selectedVideoFile !== videoFile) return;
+    processedVideoBlob = cleaned;
+    setInlineError('upload-video-error', '', 'drop-zone-video');
+  } catch {
+    if (selectedVideoFile !== videoFile) return;
+    processedVideoBlob = null;
+    setInlineError('upload-video-error', 'failed to strip video metadata. upload blocked.', 'drop-zone-video');
   }
   checkFormState();
 }
