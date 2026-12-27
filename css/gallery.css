@@ -60,7 +60,7 @@
 #gallery-header p {
   font-family: var(--font-mono);
   font-weight: 400;
-  font-size: 0.72rem;
+  font-size: calc(0.72rem + 2px);
   letter-spacing: 0.22em;
   color: var(--text);
   text-transform: uppercase;
@@ -130,7 +130,7 @@
   }
 
   #gallery-header p {
-    font-size: 0.58rem;
+    font-size: calc(0.58rem + 2px);
     letter-spacing: 0.16em;
     gap: 0.42rem;
   }
@@ -223,7 +223,7 @@
 
 .date-header {
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: calc(0.65rem + 2px);
   letter-spacing: 0.25em;
   color: rgba(var(--text-rgb), 0.60);
   text-transform: uppercase;
@@ -251,7 +251,7 @@
 
 @media (max-width: 639px) {
   .date-header {
-    font-size: 0.52rem;
+    font-size: calc(0.52rem + 2px);
     letter-spacing: 0.18em;
     margin: 3rem 0 0;
     padding-bottom: 1.35rem;
