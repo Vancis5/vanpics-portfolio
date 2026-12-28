@@ -4,7 +4,6 @@ my photography & motion portfolio. minimal, typographic, smooth.
 
 [**live site: vanpics.pages.dev**](https://vanpics.pages.dev)
 
-<!-- TODO: HERO SHOT. full-width screenshot of the homepage with the masonry grid (1600px wide is plenty). save as docs/hero.png -->
 ![vanpics homepage](docs/hero.png)
 
 ## why this exists
@@ -23,21 +22,20 @@ google photos felt too impersonal for the pictures i actually care about. so i b
 
 ![caption example](docs/caption.png)
 
-<!-- TODO: once you record screen clips, drop them in docs/ and uncomment:
-![category filtering](docs/filtering.gif)
-![lightbox hand-off and filmstrip](docs/lightbox.gif)
-![mobile swipe](docs/mobile.gif)
--->
-
 ## stack
 
-- html / css / vanilla js
+- typescript, html and css (no framework)
 - [vite](https://vitejs.dev/) for the dev server and static production build
 - node + [sharp](https://sharp.pixelplumbing.com/) for image processing
 - hosted on cloudflare pages
+- darkroom cms: a cloudflare worker (`cms-worker/`) with d1 for the data and r2 for the media
 - fonts: cormorant garamond & dm mono
 
 dev: `npm install && npm run dev`
+
+### darkroom cms
+
+my admin side. i log in at `/login`, then upload, edit, replace, sort and delete photos and videos from `/admin`. the worker keeps the metadata in d1, the files in r2, and counts views with a durable object.
 
 ### cms worker local dev
 
@@ -55,8 +53,6 @@ cd cms-worker
 npx wrangler secret put ADMIN_SECRET
 npx wrangler secret put JWT_SECRET
 ```
-
-<!-- TODO: if the darkroom CMS (workers, d1, r2) or the webgl effects live in this repo, add them to the list above. if they live elsewhere, link that repo here. delete this comment either way -->
 
 ## license
 
