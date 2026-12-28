@@ -60,6 +60,6 @@ npx wrangler secret put JWT_SECRET
 
 ## license
 
-photos © francis evan. all rights reserved. don't use them without asking.
+code: MIT. see [LICENSE](LICENSE).
 
-<!-- TODO: pick a license for the code (MIT is the usual move) and add a LICENSE file, then add a line like "code: MIT" here -->
+photos, videos, captions and branding: © francis evan lorzano. all rights reserved. don't use them without asking.

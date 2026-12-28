@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Photography and motion portfolio for vanpics.",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "devDependencies": {
     "@playwright/test": "^1.60.0",
     "@types/node": "^25.9.1",
