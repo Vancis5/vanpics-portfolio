@@ -58,6 +58,9 @@ export function corsHeaders(request, env) {
     // Override Cloudflare's injected Permissions-Policy to suppress browser warnings
     // about unrecognized privacy sandbox / ad-auction features
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none';",
   };
 
   if (origin && isOriginAllowed(origin, env)) {

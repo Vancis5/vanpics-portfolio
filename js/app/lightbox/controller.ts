@@ -730,6 +730,13 @@ document.addEventListener('keydown', function (e) {
     target.matches && target.matches('input, textarea, select, [contenteditable="true"]')
   );
   if (isTyping || !domRefs.lightbox.classList.contains('open')) return;
+
+  if ((e.key === 'Enter' || e.key === ' ') && target.id.startsWith('lightbox-nav-arrow-')) {
+    e.preventDefault();
+    navigateLightbox(target.id.endsWith('left') ? -1 : 1);
+    return;
+  }
+
   if (e.key === 'Escape') {
     closeLightbox(true);
     return;
