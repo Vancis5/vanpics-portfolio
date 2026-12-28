@@ -62,9 +62,7 @@ photos, videos, captions and branding: © francis evan lorzano. all rights reser
 
 ### photos i didn't take
 
-these aren't mine, so they're not covered by my copyright. they belong to whoever took them:
+these aren't mine, so they're not covered by my copyright:
 
-- "collateral": taken by [JohnB](https://www.facebook.com/share/p/1aePoJX4dk/)
-- "leaving": taken by a friend
-- "april": taken by her friend
-- "pink sky": taken by a discord friend
+- "collateral": [JohnB](https://www.facebook.com/share/p/1aePoJX4dk/)
+- "leaving", "april" and "pink sky": friends
