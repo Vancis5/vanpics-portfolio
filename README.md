@@ -62,4 +62,13 @@ npx wrangler secret put JWT_SECRET
 
 code: MIT. see [LICENSE](LICENSE).
 
-photos, videos, captions and branding: © francis evan lorzano. all rights reserved. don't use them without asking.
+photos, videos, captions and branding: © francis evan lorzano. all rights reserved, except the ones credited below. don't use them without asking.
+
+### photos i didn't take
+
+these aren't mine, so they're not covered by my copyright. they belong to whoever took them:
+
+- "collateral": taken by [JohnB](https://www.facebook.com/share/p/1aePoJX4dk/)
+- "leaving": taken by a friend
+- "april": taken by her friend
+- "pink sky": taken by a discord friend
