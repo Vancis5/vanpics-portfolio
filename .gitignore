@@ -22,6 +22,8 @@ pnpm-debug.log*
 *.code-workspace
 *.md
 **/*.md
+!/README.md
+!/THIRD_PARTY_NOTICES.md
 diff.txt
 
 # raw media and archives
