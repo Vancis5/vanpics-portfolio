@@ -11,8 +11,8 @@ my own code is MIT (see [LICENSE](LICENSE)). this file is for the stuff in here 
 | lenis | `public/vendor/lenis.min.js`, and bundled by vite | MIT |
 | cormorant garamond | `public/fonts/cormorant-garamond-*.woff2` | SIL OFL 1.1 |
 | dm mono | `public/fonts/dm-mono-*.woff2` | SIL OFL 1.1 |
-| aperture and lock icons (feather, via lucide) | `icons/aperture*.svg`, `icons/lock.svg` | MIT (feather) / ISC (lucide) |
-| favicons and app icons | `favicon.ico`, `public/favicon*`, `public/apple-touch-icon.png`, `icons/*.png` | derived from the aperture icon, same as above |
+| aperture icon (lucide, derived from feather) and lock icon | `icons/aperture*.svg`, `icons/lock.svg` | ISC (lucide) / MIT (feather) |
+| favicons and app icons | `favicon.ico`, `public/favicon*`, `public/apple-touch-icon.png`, `icons/*.png` | made from the lucide aperture icon, same as above |
 
 not bundled, only loaded from their servers at runtime: google analytics (`googletagmanager.com`) and, as a fallback for the video player, jsdelivr. i don't ship their code.
 
@@ -309,7 +309,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## icons
 
-`aperture.svg` and `lock.svg` match icons from feather (https://github.com/feathericons/feather), which lucide (https://github.com/lucide-icons/lucide) lists as derived from feather. i changed stroke width, colors and the vertical offset on the aperture. the favicons and app icons are the aperture shape too. so both licenses apply.
+the favicons and app icons are made from the lucide aperture icon (https://github.com/lucide-icons/lucide). lucide lists `aperture` and `lock` as derived from feather (https://github.com/feathericons/feather), so both licenses apply. on the svg icons i changed stroke width, colors and the vertical offset on the aperture.
 
 ### Feather: MIT License
 
