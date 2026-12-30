@@ -277,28 +277,3 @@
     line-height: 1.4;
   }
 }
-
-/* FOOTER PRIVACY LINE */
-.footer-privacy {
-  position: relative;
-  z-index: 2;
-  margin: 0;
-  padding: 0 1.25rem 1.1rem;
-  font-family: var(--font-mono);
-  font-size: clamp(0.52rem, 1.2vw, 0.6rem);
-  letter-spacing: 0.18em;
-  text-transform: lowercase;
-  color: rgba(138, 127, 112, 0.7);
-}
-
-@media (min-width: 640px) {
-  .footer-privacy {
-    padding-inline: clamp(1.75rem, 4vw, 3rem);
-  }
-}
-
-@media (min-width: 1024px) {
-  .footer-privacy {
-    padding-inline: max(2.25rem, (100vw - 1400px) / 2 + 2.25rem);
-  }
-}
