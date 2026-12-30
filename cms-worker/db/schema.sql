@@ -15,6 +15,12 @@ CREATE TABLE IF NOT EXISTS photos (
   date TEXT,
   `desc` TEXT,
   hero_slide BOOLEAN DEFAULT 0,
+  is_hidden INTEGER NOT NULL DEFAULT 0,
+  deleted_at TEXT,
+  original_key TEXT,
+  original_filename TEXT,
+  original_mime TEXT,
+  original_size INTEGER,
   sort_order INTEGER DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -29,6 +35,8 @@ CREATE TABLE IF NOT EXISTS videos (
   date TEXT,
   `desc` TEXT,
   music TEXT DEFAULT '',
+  is_hidden INTEGER NOT NULL DEFAULT 0,
+  deleted_at TEXT,
   sort_order INTEGER DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -51,5 +59,7 @@ CREATE TABLE IF NOT EXISTS auth_logs (
 CREATE INDEX IF NOT EXISTS idx_photos_sort_order ON photos(sort_order ASC, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_photos_category ON photos(category);
 CREATE INDEX IF NOT EXISTS idx_videos_sort_order ON videos(sort_order ASC, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_photos_visibility ON photos(deleted_at, is_hidden);
+CREATE INDEX IF NOT EXISTS idx_videos_visibility ON videos(deleted_at, is_hidden);
 CREATE INDEX IF NOT EXISTS idx_auth_logs_created ON auth_logs(created_at);
 

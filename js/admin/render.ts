@@ -2,24 +2,32 @@ import { escapeHtml, PLACEHOLDER_SRC, isUntitled, parseDate, getYearFromDate } f
 
 export type ViewMode = 'grid' | 'list';
 
+export function makeItemKey(type: string, id: string | number): string {
+  return `${type}:${id}`;
+}
+
 function getItemMeta(p: any) {
   const isVideo = p.type === 'video';
   const isDraft = isUntitled(p);
+  const isHidden = Boolean(p.is_hidden);
   const typeLabel = isDraft ? 'draft' : (isVideo ? 'video' : (p.category === 'figures' ? 'figures' : 'photo'));
   const typeClass = isDraft ? 'badge-draft' : (isVideo ? 'badge-video' : (p.category === 'figures' ? 'badge-figures' : 'badge-photo'));
   const thumbSrc = isVideo ? p.poster : (p.thumb || p.src);
-  return { isVideo, isDraft, typeLabel, typeClass, thumbSrc };
+  return { isVideo, isDraft, isHidden, typeLabel, typeClass, thumbSrc };
 }
 
-export function renderSingleCardHtml(p: any): string {
-  const { isVideo, typeLabel, typeClass, thumbSrc } = getItemMeta(p);
+const CHECK_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>`;
+
+export function renderSingleCardHtml(p: any, isSelected = false): string {
+  const { isVideo, isHidden, typeLabel, typeClass, thumbSrc } = getItemMeta(p);
   const title = escapeHtml(p.title || 'untitled');
   const loc = escapeHtml(p.location || 'unknown location');
   const date = escapeHtml(p.date || 'undated');
 
   return `
-    <article class="asset-card" data-id="${p.id}" data-type="${p.type}" tabindex="0">
+    <article class="asset-card${isSelected ? ' is-selected' : ''}${isHidden ? ' is-hidden-item' : ''}" data-id="${p.id}" data-type="${p.type}" tabindex="0" aria-selected="${isSelected}">
       <div class="card-preview-wrapper">
+        <button type="button" class="card-select-btn" aria-label="select ${title}" aria-pressed="${isSelected}">${CHECK_SVG}</button>
         <img class="card-preview-media" src="${escapeHtml(thumbSrc || PLACEHOLDER_SRC)}" alt="${title}" loading="lazy">
         ${isVideo ? `
           <div class="video-play-indicator" aria-hidden="true">
@@ -31,25 +39,34 @@ export function renderSingleCardHtml(p: any): string {
         <div class="card-title" title="${title}">${title}</div>
         <span class="card-meta-line" title="${loc}">${loc}</span>
         <span class="card-meta-line card-date" title="${date}">${date}</span>
-        <span class="card-type-label ${typeClass}">${typeLabel}</span>
+        <div class="card-badges">
+          <span class="card-type-label ${typeClass}">${typeLabel}</span>
+          ${isHidden ? '<span class="card-type-label badge-hidden">hidden</span>' : ''}
+        </div>
       </div>
     </article>
   `;
 }
 
-export function renderSingleRowHtml(p: any): string {
-  const { typeLabel, typeClass, thumbSrc } = getItemMeta(p);
+export function renderSingleRowHtml(p: any, isSelected = false): string {
+  const { isHidden, typeLabel, typeClass, thumbSrc } = getItemMeta(p);
   const title = escapeHtml(p.title || 'untitled');
   const loc = escapeHtml(p.location || '');
   const date = escapeHtml(p.date || 'undated');
 
   return `
-    <div class="list-row" data-id="${p.id}" data-type="${p.type}">
-      <img class="list-thumb" src="${escapeHtml(thumbSrc || PLACEHOLDER_SRC)}" alt="${title}" loading="lazy">
+    <div class="list-row${isSelected ? ' is-selected' : ''}${isHidden ? ' is-hidden-item' : ''}" data-id="${p.id}" data-type="${p.type}" tabindex="0" aria-selected="${isSelected}">
+      <div class="list-thumb-wrap">
+        <button type="button" class="card-select-btn" aria-label="select ${title}" aria-pressed="${isSelected}">${CHECK_SVG}</button>
+        <img class="list-thumb" src="${escapeHtml(thumbSrc || PLACEHOLDER_SRC)}" alt="${title}" loading="lazy">
+      </div>
       <div class="list-title-cell">
         <input class="list-inp" type="text" aria-label="title" data-field="title" value="${title}">
       </div>
-      <span class="card-type-label list-badge-cell ${typeClass}">${typeLabel}</span>
+      <div class="card-badges list-badge-cell">
+        <span class="card-type-label ${typeClass}">${typeLabel}</span>
+        ${isHidden ? '<span class="card-type-label badge-hidden">hidden</span>' : ''}
+      </div>
       <div class="list-loc-cell">
         <input class="list-inp" type="text" aria-label="location" data-field="location" value="${loc}" placeholder="unknown location">
       </div>
@@ -58,7 +75,8 @@ export function renderSingleRowHtml(p: any): string {
   `;
 }
 
-function renderItemsCollection(items: any[], viewMode: ViewMode): string {
+function renderItemsCollection(items: any[], viewMode: ViewMode, selectedKeys?: Set<string>): string {
+  const checkSelected = (p: any) => Boolean(selectedKeys?.has(makeItemKey(p.type, p.id)));
   if (viewMode === 'list') {
     return `
       <div class="list-table-scroll">
@@ -70,12 +88,12 @@ function renderItemsCollection(items: any[], viewMode: ViewMode): string {
             <span class="list-head-pad">location</span>
             <span>date</span>
           </div>
-          ${items.map((p) => renderSingleRowHtml(p)).join('')}
+          ${items.map((p) => renderSingleRowHtml(p, checkSelected(p))).join('')}
         </div>
       </div>
     `;
   }
-  return `<div class="asset-grid">${items.map((p) => renderSingleCardHtml(p)).join('')}</div>`;
+  return `<div class="asset-grid">${items.map((p) => renderSingleCardHtml(p, checkSelected(p))).join('')}</div>`;
 }
 
 export function renderArchivesList(
@@ -85,7 +103,8 @@ export function renderArchivesList(
   searchQuery: string,
   sortVal: string,
   groupVal: string,
-  viewMode: ViewMode = 'grid'
+  viewMode: ViewMode = 'grid',
+  selectedKeys?: Set<string>
 ) {
   if (!itemsContainer) return;
 
@@ -104,6 +123,7 @@ export function renderArchivesList(
     if (activeFilter === 'video' && item.type !== 'video') return false;
     if (activeFilter === 'figures' && (item.type !== 'photo' || item.category !== 'figures')) return false;
     if (activeFilter === 'draft' && !isUntitled(item)) return false;
+    if (activeFilter === 'hidden' && !item.is_hidden) return false;
 
     if (searchQuery) {
       const title = (item.title || '').toLowerCase();
@@ -144,11 +164,11 @@ export function renderArchivesList(
   }
 
   if (groupVal === 'none') {
-    itemsContainer.innerHTML = renderItemsCollection(filtered, viewMode);
+    itemsContainer.innerHTML = renderItemsCollection(filtered, viewMode, selectedKeys);
     return;
   }
 
-  const groups: Record<string, any[]> = {};
+  const groups = new Map<string, any[]>();
   filtered.forEach((item: any) => {
     let groupKey = '';
     if (groupVal === 'year') {
@@ -164,11 +184,15 @@ export function renderArchivesList(
                      item.heroSlide === 1 || item.heroSlide === 'true' || item.heroSlide === true;
       groupKey = isHero ? 'in carousel' : 'not in carousel';
     }
-    if (!groups[groupKey]) groups[groupKey] = [];
-    groups[groupKey].push(item);
+    const bucket = groups.get(groupKey);
+    if (bucket) {
+      bucket.push(item);
+    } else {
+      groups.set(groupKey, [item]);
+    }
   });
 
-  const groupKeys = Object.keys(groups).sort((a, b) => {
+  const groupKeys = Array.from(groups.keys()).sort((a, b) => {
     if (groupVal === 'year') {
       if (a === 'undated') return 1;
       if (b === 'undated') return -1;
@@ -180,7 +204,7 @@ export function renderArchivesList(
   });
 
   itemsContainer.innerHTML = groupKeys.map((groupKey) => {
-    const groupItems = groups[groupKey];
+    const groupItems = groups.get(groupKey) || [];
     return `
       <section class="group-section">
         <div class="group-header">
@@ -188,7 +212,7 @@ export function renderArchivesList(
           <span class="group-count">${groupItems.length}</span>
           <div class="group-divider"></div>
         </div>
-        ${renderItemsCollection(groupItems, viewMode)}
+        ${renderItemsCollection(groupItems, viewMode, selectedKeys)}
       </section>
     `;
   }).join('');

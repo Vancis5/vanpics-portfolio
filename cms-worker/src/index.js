@@ -4,6 +4,11 @@ import {
   deleteVideo,
   listPhotos,
   listVideos,
+  listTrash,
+  restorePhoto,
+  restoreVideo,
+  permanentDeletePhoto,
+  permanentDeleteVideo,
   serveMedia,
   uploadPhoto,
   uploadVideo,
@@ -12,6 +17,13 @@ import {
   purgeCache,
   sortDatabase,
   replacePhotoFile,
+  startOriginalUpload,
+  uploadOriginalPartHandler,
+  completeOriginalUpload,
+  abortOriginalUpload,
+  cleanupPendingOriginalHandler,
+  attachPhotoOriginal,
+  downloadPhotoOriginal,
   handleViewCount,
 } from './handlers.js';
 import { CounterDO } from './counter.js';
@@ -26,6 +38,18 @@ const ROUTES = [
   { method: 'POST', pattern: /^\/api\/views$/, handler: handleViewCount, public: true },
   { method: 'GET', pattern: /^\/api\/views$/, handler: handleViewCount, public: true },
   { method: 'GET', pattern: /^\/api\/admin\/verify$/, handler: async (request, env) => jsonResponse(request, env, { success: true, token: request.auth?.token }) },
+  { method: 'GET', pattern: /^\/api\/admin\/trash$/, handler: listTrash },
+  { method: 'DELETE', pattern: /^\/api\/admin\/photo\/(?<id>\d+)\/permanent$/, handler: permanentDeletePhoto },
+  { method: 'DELETE', pattern: /^\/api\/admin\/video\/(?<id>\d+)\/permanent$/, handler: permanentDeleteVideo },
+  { method: 'POST', pattern: /^\/api\/admin\/photo\/(?<id>\d+)\/restore$/, handler: restorePhoto },
+  { method: 'POST', pattern: /^\/api\/admin\/video\/(?<id>\d+)\/restore$/, handler: restoreVideo },
+  { method: 'GET', pattern: /^\/api\/admin\/photo\/(?<id>\d+)\/original$/, handler: downloadPhotoOriginal },
+  { method: 'POST', pattern: /^\/api\/admin\/photo\/(?<id>\d+)\/original$/, handler: attachPhotoOriginal },
+  { method: 'POST', pattern: /^\/api\/admin\/originals\/multipart\/start$/, handler: startOriginalUpload },
+  { method: 'PUT', pattern: /^\/api\/admin\/originals\/multipart\/part$/, handler: uploadOriginalPartHandler },
+  { method: 'POST', pattern: /^\/api\/admin\/originals\/multipart\/complete$/, handler: completeOriginalUpload },
+  { method: 'POST', pattern: /^\/api\/admin\/originals\/multipart\/abort$/, handler: abortOriginalUpload },
+  { method: 'POST', pattern: /^\/api\/admin\/originals\/cleanup$/, handler: cleanupPendingOriginalHandler },
   { method: 'DELETE', pattern: /^\/api\/admin\/photo\/(?<id>\d+)$/, handler: deletePhoto },
   { method: 'DELETE', pattern: /^\/api\/admin\/video\/(?<id>\d+)$/, handler: deleteVideo },
   { method: 'PUT', pattern: /^\/api\/admin\/photo\/(?<id>\d+)$/, handler: updatePhoto },
@@ -36,7 +60,6 @@ const ROUTES = [
   { method: 'POST', pattern: /^\/api\/admin\/sort-db$/, handler: sortDatabase },
   { method: 'POST', pattern: /^\/api\/admin\/photo\/(?<id>\d+)\/replace$/, handler: replacePhotoFile },
 ];
-
 
 function matchRoute(method, pathname) {
   for (const route of ROUTES) {

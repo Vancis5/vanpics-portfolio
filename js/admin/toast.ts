@@ -100,12 +100,13 @@ export function dismissToast(key: string) {
   if (!entry) return;
   clearTimer(entry);
   entries.delete(key);
-  if (isMobileModalView()) {
-    entry.el.classList.add('is-leaving');
-    setTimeout(() => entry.el.remove(), 170);
-  } else {
+  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) {
     entry.el.remove();
+    return;
   }
+  entry.el.classList.add('is-leaving');
+  setTimeout(() => entry.el.remove(), 190);
 }
 
 function evictOverflow() {

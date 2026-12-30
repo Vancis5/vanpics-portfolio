@@ -3,11 +3,16 @@ import { openDialog, closeDialog, formatClockTime, isMobileModalView } from './u
 import { toast } from './toast.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
 
-export function initUtilities(options: { onDbSorted: () => void }) {
+export function initUtilities(options: {
+  onDbSorted: () => void;
+  onOpenTrash?: () => void;
+  onRefreshTrashCount?: () => void;
+}) {
   const dialog = document.getElementById('utilities-dialog') as HTMLDialogElement | null;
   const dragZone = document.getElementById('utilities-drag-zone');
   const openBtn = document.getElementById('btn-open-utilities-modal');
   const closeBtn = document.getElementById('btn-close-utilities-modal');
+  const openTrashBtn = document.getElementById('btn-open-trash');
   const runDbSortBtn = document.getElementById('btn-run-db-sort') as HTMLButtonElement | null;
   const runDbSortText = document.getElementById('btn-run-db-sort-text');
   const runDbSortSpinner = runDbSortBtn?.querySelector('.btn-spinner') as HTMLElement | null;
@@ -17,8 +22,15 @@ export function initUtilities(options: { onDbSorted: () => void }) {
   const purgeSpinner = purgeBtn?.querySelector('.btn-spinner') as HTMLElement | null;
   const purgeStatusText = document.getElementById('purge-status-text');
 
-  openBtn?.addEventListener('click', () => openDialog('utilities-dialog'));
+  openBtn?.addEventListener('click', () => {
+    openDialog('utilities-dialog');
+    options.onRefreshTrashCount?.();
+  });
   closeBtn?.addEventListener('click', () => closeDialog('utilities-dialog'));
+  openTrashBtn?.addEventListener('click', () => {
+    closeDialog('utilities-dialog');
+    options.onOpenTrash?.();
+  });
 
   // Swipe-down gesture to dismiss bottom sheet on mobile (>80px)
   if (dialog && dragZone) {

@@ -1,22 +1,50 @@
-import { unescapeHtml, plaintextToHtml, htmlToPlaintext, PLACEHOLDER_SRC } from './utils.js';
-import { updateArchiveItem, replacePhotoItem, deleteArchiveItem } from './api.js';
+import {
+  unescapeHtml,
+  plaintextToHtml,
+  htmlToPlaintext,
+  PLACEHOLDER_SRC,
+  MAX_ORIGINAL_BYTES,
+  isDngFile,
+  extractEmbeddedJpegFromDng,
+  createDngPlaceholderCanvas,
+} from './utils.js';
+import {
+  updateArchiveItem,
+  replacePhotoItem,
+  deleteArchiveItem,
+  restoreTrashItem,
+  uploadOriginalMultipart,
+  attachPhotoOriginal,
+  downloadPhotoOriginal,
+  cleanupPendingOriginal,
+  ApiHttpError,
+} from './api.js';
 import { resizeImage } from './pipeline.js';
-import { openDialog, closeDialog, isMobileModalView, confirmDiscardChanges } from './ui.js';
+import { openDialog, closeDialog, isMobileModalView, confirmDiscardChanges, formatBytes } from './ui.js';
 import { toast } from './toast.js';
 import { getAdminToken, handleUnauthorized } from './auth.js';
 
 let currentlyEditingItem: any = null;
 let isDirty = false;
 let isSaving = false;
-let isDeleting = false;
+let isAttachingOriginal = false;
 let isClosing = false;
 let closeResetTimer: ReturnType<typeof setTimeout> | null = null;
 let originalSnapshot = '';
+let selectedEditFile: File | null = null;
+let activeEditObjectUrl: string | null = null;
 let processedEditPhotoBlob: Blob | null = null;
 let processedEditThumbBlob: Blob | null = null;
 let processedEditRawBlob: Blob | null = null;
 let processedEditLbBlob: Blob | null = null;
 let computedEditAspectRatio: number | null = null;
+
+function clearActiveEditObjectUrl() {
+  if (activeEditObjectUrl) {
+    URL.revokeObjectURL(activeEditObjectUrl);
+    activeEditObjectUrl = null;
+  }
+}
 
 function readEditSnapshot(): string {
   const title = (document.getElementById('edit-title') as HTMLInputElement | null)?.value ?? '';
@@ -26,7 +54,28 @@ function readEditSnapshot(): string {
   const music = (document.getElementById('edit-music') as HTMLInputElement | null)?.value ?? '';
   const cat = (document.getElementById('edit-cat-figures') as HTMLInputElement | null)?.checked ? 'figures' : '';
   const hero = (document.getElementById('edit-hero-slide') as HTMLInputElement | null)?.checked ? '1' : '0';
-  return JSON.stringify([title, date, location, desc, music, cat, hero]);
+  const hidden = (document.getElementById('edit-is-hidden') as HTMLInputElement | null)?.checked ? '1' : '0';
+  return JSON.stringify([title, date, location, desc, music, cat, hero, hidden]);
+}
+
+function syncOriginalPanel(item: any) {
+  const statusEl = document.getElementById('edit-original-status');
+  const dlBtn = document.getElementById('edit-original-download-btn') as HTMLButtonElement | null;
+  const attachBtn = document.getElementById('edit-original-attach-btn') as HTMLButtonElement | null;
+  const errEl = document.getElementById('edit-original-error');
+  if (errEl) errEl.textContent = '';
+
+  const hasOrig = Boolean(item?.has_original);
+  if (statusEl) {
+    if (hasOrig) {
+      const sizeStr = item.original_size ? ` (${formatBytes(Number(item.original_size))})` : '';
+      statusEl.textContent = `original: ${item.original_filename || 'attached'}${sizeStr}`;
+    } else {
+      statusEl.textContent = 'no original attached';
+    }
+  }
+  if (dlBtn) dlBtn.hidden = !hasOrig;
+  if (attachBtn) attachBtn.textContent = hasOrig ? 'replace original' : 'attach original';
 }
 
 function syncEditDirty() {
@@ -121,36 +170,64 @@ function scheduleEditPreviewReset() {
   }, delay);
 }
 
-async function processEditImagePipeline(imgSrc: string) {
+async function processEditImagePipeline(file: File, imgSrc: string) {
   const errEl = document.getElementById('edit-replace-error');
+  const imgPreview = document.getElementById('edit-media-preview-img') as HTMLImageElement | null;
   if (errEl) errEl.textContent = '';
 
-  const img = new Image();
-  try {
+  let source: HTMLImageElement | HTMLCanvasElement | null = null;
+  const decodeUrl = async (url: string) => {
+    const img = new Image();
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
       img.onerror = () => reject(new Error('decode failed'));
-      img.src = imgSrc;
+      img.src = url;
     });
+    return img;
+  };
+
+  try {
+    source = await decodeUrl(imgSrc);
   } catch {
-    if (errEl) errEl.textContent = 'failed to decode replacement image';
-    return;
+    if (isDngFile(file)) {
+      const embedded = await extractEmbeddedJpegFromDng(file);
+      if (embedded) {
+        clearActiveEditObjectUrl();
+        const embUrl = URL.createObjectURL(embedded);
+        activeEditObjectUrl = embUrl;
+        try {
+          source = await decodeUrl(embUrl);
+          if (imgPreview) imgPreview.src = embUrl;
+        } catch {
+          clearActiveEditObjectUrl();
+        }
+      }
+      if (!source) {
+        const placeholder = createDngPlaceholderCanvas(file.name);
+        if (imgPreview) imgPreview.src = placeholder.toDataURL('image/webp', 0.85) || PLACEHOLDER_SRC;
+        source = placeholder;
+      }
+    } else {
+      if (errEl) errEl.textContent = 'failed to decode replacement image';
+      return;
+    }
   }
 
-  computedEditAspectRatio = parseFloat((img.width / img.height).toFixed(4));
+  computedEditAspectRatio = parseFloat((source.width / source.height).toFixed(4));
   const arInput = document.getElementById('edit-aspect-ratio') as HTMLInputElement | null;
   const arHint = document.getElementById('edit-aspect-hint');
   if (arInput) arInput.value = String(computedEditAspectRatio);
   if (arHint) arHint.textContent = `aspect ratio ${computedEditAspectRatio}, set automatically`;
 
-  processedEditPhotoBlob = await resizeImage(img, 2500, 0.75);
-  processedEditRawBlob = await resizeImage(img, 4000, 0.95);
-  processedEditLbBlob = await resizeImage(img, 1600, 0.8);
-  processedEditThumbBlob = await resizeImage(img, 600, 0.75);
+  processedEditPhotoBlob = await resizeImage(source, 2500, 0.75);
+  processedEditRawBlob = await resizeImage(source, 4000, 0.95);
+  processedEditLbBlob = await resizeImage(source, 1600, 0.8);
+  processedEditThumbBlob = await resizeImage(source, 600, 0.75);
 
   if (!processedEditPhotoBlob || !processedEditThumbBlob || !processedEditRawBlob || !processedEditLbBlob) {
     if (errEl) errEl.textContent = 'image compression failed';
     processedEditPhotoBlob = null;
+    selectedEditFile = null;
     return;
   }
 
@@ -189,8 +266,10 @@ export function openEditModal(type: 'photo' | 'video' | string, id: string | num
   if (!item) return;
 
   cancelPendingPreviewReset();
+  clearActiveEditObjectUrl();
   isClosing = false;
   currentlyEditingItem = item;
+  selectedEditFile = null;
   processedEditPhotoBlob = null;
   processedEditThumbBlob = null;
   processedEditRawBlob = null;
@@ -273,7 +352,15 @@ export function openEditModal(type: 'photo' | 'video' | string, id: string | num
   const heroOn = Boolean(item.hero_slide || item.heroSlide);
   (document.getElementById('edit-hero-slide') as HTMLInputElement).checked = heroOn;
 
+  const isHidden = Boolean(item.is_hidden);
+  const hiddenInput = document.getElementById('edit-is-hidden') as HTMLInputElement | null;
+  if (hiddenInput) hiddenInput.checked = isHidden;
+
   (document.getElementById('edit-music') as HTMLInputElement).value = unescapeHtml(item.music || '');
+
+  if (isPhoto) {
+    syncOriginalPanel(item);
+  }
 
   document.querySelectorAll<HTMLElement>('.edit-photo-only').forEach((el) => {
     el.hidden = !isPhoto;
@@ -299,17 +386,19 @@ export function initEditor(options: {
   const editDeleteBtn = document.getElementById('edit-delete-btn');
   const replaceTrigger = document.getElementById('edit-replace-trigger');
   const editFileInput = document.getElementById('edit-photo-file-input') as HTMLInputElement | null;
+  const origDownloadBtn = document.getElementById('edit-original-download-btn') as HTMLButtonElement | null;
+  const origAttachBtn = document.getElementById('edit-original-attach-btn') as HTMLButtonElement | null;
+  const origFileInput = document.getElementById('edit-original-file-input') as HTMLInputElement | null;
   const prevBtn = document.getElementById('btn-edit-prev');
   const nextBtn = document.getElementById('btn-edit-next');
   const retryPreviewBtn = document.getElementById('edit-preview-retry');
-  const cancelDeleteBtn = document.getElementById('btn-cancel-delete');
-  const confirmDeleteBtn = document.getElementById('btn-confirm-delete') as HTMLButtonElement | null;
 
   const catPhRadio = document.getElementById('edit-cat-photographs') as HTMLInputElement | null;
   const catFiRadio = document.getElementById('edit-cat-figures') as HTMLInputElement | null;
   const heroInput = document.getElementById('edit-hero-slide') as HTMLInputElement | null;
+  const hiddenInput = document.getElementById('edit-is-hidden') as HTMLInputElement | null;
 
-  [catPhRadio, catFiRadio, heroInput].forEach((el) => {
+  [catPhRadio, catFiRadio, heroInput, hiddenInput].forEach((el) => {
     el?.addEventListener('change', () => {
       setEditCatPill();
       syncEditDirty();
@@ -341,16 +430,107 @@ export function initEditor(options: {
   editFileInput?.addEventListener('change', () => {
     const file = editFileInput.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const src = ev.target?.result as string;
-      const imgPreview = document.getElementById('edit-media-preview-img') as HTMLImageElement | null;
-      const previewErr = document.getElementById('edit-preview-error');
-      if (previewErr) previewErr.hidden = true;
-      if (imgPreview && src) imgPreview.src = src;
-      if (src) processEditImagePipeline(src);
-    };
-    reader.readAsDataURL(file);
+    if (file.size > MAX_ORIGINAL_BYTES) {
+      const errEl = document.getElementById('edit-replace-error');
+      if (errEl) errEl.textContent = `file exceeds ${MAX_ORIGINAL_BYTES / 1024 / 1024} mb limit`;
+      return;
+    }
+    clearActiveEditObjectUrl();
+    selectedEditFile = file;
+    const objUrl = URL.createObjectURL(file);
+    activeEditObjectUrl = objUrl;
+    const imgPreview = document.getElementById('edit-media-preview-img') as HTMLImageElement | null;
+    const previewErr = document.getElementById('edit-preview-error');
+    if (previewErr) previewErr.hidden = true;
+    if (imgPreview) imgPreview.src = objUrl;
+    processEditImagePipeline(file, objUrl);
+  });
+
+  origDownloadBtn?.addEventListener('click', async () => {
+    if (!currentlyEditingItem || currentlyEditingItem.type !== 'photo') return;
+    const token = getAdminToken();
+    if (!token) return;
+    origDownloadBtn.disabled = true;
+    try {
+      const res = await downloadPhotoOriginal(
+        currentlyEditingItem.id,
+        currentlyEditingItem.original_filename || currentlyEditingItem.title || 'original',
+        token
+      );
+      if (handleUnauthorized(res)) return;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      toast({ key: `orig-dl-${currentlyEditingItem.id}`, type: 'success', title: 'download started', message: currentlyEditingItem.original_filename || undefined });
+    } catch {
+      toast({ key: `orig-dl-${currentlyEditingItem.id}`, type: 'error', title: "couldn't download original" });
+    } finally {
+      origDownloadBtn.disabled = false;
+    }
+  });
+
+  origAttachBtn?.addEventListener('click', () => {
+    if (!isSaving && !isAttachingOriginal) origFileInput?.click();
+  });
+
+  origFileInput?.addEventListener('change', async () => {
+    const file = origFileInput.files?.[0];
+    origFileInput.value = '';
+    if (!file || !currentlyEditingItem || currentlyEditingItem.type !== 'photo' || isAttachingOriginal) return;
+
+    const errEl = document.getElementById('edit-original-error');
+    if (errEl) errEl.textContent = '';
+
+    if (file.size > MAX_ORIGINAL_BYTES) {
+      if (errEl) errEl.textContent = `file exceeds ${MAX_ORIGINAL_BYTES / 1024 / 1024} mb limit`;
+      return;
+    }
+
+    const token = getAdminToken();
+    if (!token) return;
+
+    const targetItem = currentlyEditingItem;
+    const toastKey = `attach-orig-${targetItem.id}`;
+    isAttachingOriginal = true;
+    if (origAttachBtn) {
+      origAttachBtn.disabled = true;
+      origAttachBtn.textContent = 'uploading 0%';
+    }
+
+    try {
+      const meta = await uploadOriginalMultipart(file, token, (pct) => {
+        if (origAttachBtn) origAttachBtn.textContent = `uploading ${pct}%`;
+        toast({ key: toastKey, type: 'progress', title: 'uploading original', name: file.name, pct });
+      });
+
+      const res = await attachPhotoOriginal(targetItem.id, meta, token);
+      if (handleUnauthorized(res)) return;
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || 'failed to attach original');
+      }
+
+      targetItem.has_original = true;
+      targetItem.original_filename = data.original_filename;
+      targetItem.original_mime = data.original_mime;
+      targetItem.original_size = data.original_size;
+
+      if (currentlyEditingItem === targetItem) {
+        syncOriginalPanel(targetItem);
+      }
+
+      toast({ key: toastKey, type: 'success', title: 'original attached', message: file.name });
+      await options.onArchiveUpdated();
+    } catch (err) {
+      if (err instanceof ApiHttpError && handleUnauthorized({ status: err.status })) return;
+      const msg = err instanceof Error ? err.message : 'failed to attach original';
+      if (errEl) errEl.textContent = msg;
+      toast({ key: toastKey, type: 'error', title: "couldn't attach original", message: msg });
+    } finally {
+      isAttachingOriginal = false;
+      if (origAttachBtn) {
+        origAttachBtn.disabled = false;
+        syncOriginalPanel(currentlyEditingItem);
+      }
+    }
   });
 
   const requestCloseEdit = async () => {
@@ -384,123 +564,57 @@ export function initEditor(options: {
     scheduleEditPreviewReset();
   });
 
-  editDeleteBtn?.addEventListener('click', () => {
+  editDeleteBtn?.addEventListener('click', async () => {
     if (!currentlyEditingItem || isSaving) return;
-    const thumb = document.getElementById('confirm-thumb') as HTMLImageElement | null;
-    const titleEl = document.getElementById('confirm-title-preview');
-    const locEl = document.getElementById('confirm-loc-preview');
-    const dateEl = document.getElementById('confirm-date-preview');
-    const errEl = document.getElementById('confirm-delete-error');
-    const confirmText = document.getElementById('btn-confirm-delete-text');
-    const confirmSpinner = confirmDeleteBtn?.querySelector('.btn-spinner') as HTMLElement | null;
-
-    if (errEl) errEl.textContent = '';
-    if (confirmText) confirmText.textContent = 'delete';
-    if (confirmSpinner) confirmSpinner.hidden = true;
-    if (confirmDeleteBtn) confirmDeleteBtn.disabled = false;
-
-    const thumbSrc = currentlyEditingItem.type === 'video'
-      ? currentlyEditingItem.poster
-      : (currentlyEditingItem.thumb || currentlyEditingItem.src);
-
-    if (thumb) thumb.src = thumbSrc || PLACEHOLDER_SRC;
-    if (titleEl) titleEl.textContent = currentlyEditingItem.title || 'untitled';
-    if (locEl) locEl.textContent = currentlyEditingItem.location || 'unknown location';
-    if (dateEl) dateEl.textContent = currentlyEditingItem.date || 'undated';
-
-    openDialog('confirm-dialog');
-  });
-
-  cancelDeleteBtn?.addEventListener('click', () => {
-    if (!isDeleting) closeDialog('confirm-dialog');
-  });
-
-  confirmDeleteBtn?.addEventListener('click', async () => {
-    if (!currentlyEditingItem || isDeleting) return;
     const { id, type, title } = currentlyEditingItem;
     const displayTitle = title || 'untitled';
+    const token = getAdminToken();
+    if (!token) return;
 
-    if (isMobileModalView()) {
-      isDeleting = true;
-      const errEl = document.getElementById('confirm-delete-error');
-      const confirmText = document.getElementById('btn-confirm-delete-text');
-      const confirmSpinner = confirmDeleteBtn.querySelector('.btn-spinner') as HTMLElement | null;
-      if (errEl) errEl.textContent = '';
-      confirmDeleteBtn.disabled = true;
-      if (confirmText) confirmText.textContent = 'deleting';
-      if (confirmSpinner) confirmSpinner.hidden = false;
-
-      try {
-        const token = getAdminToken();
-        const res = await deleteArchiveItem(type, id, token);
-        if (handleUnauthorized(res)) return;
-        const data = await res.json();
-        if (res.ok && data.success) {
-          closeDialog('confirm-dialog');
-          isClosing = true;
-          closeDialog('edit-dialog');
-          currentlyEditingItem = null;
-          toast({
-            key: `delete-${type}-${id}`,
-            type: 'info',
-            title: 'deleted'
-          });
-          options.onArchiveUpdated();
-        } else {
-          if (errEl) errEl.textContent = "couldn't delete. try again.";
-        }
-      } catch {
-        if (errEl) errEl.textContent = "couldn't delete. try again.";
-      } finally {
-        isDeleting = false;
-        confirmDeleteBtn.disabled = false;
-        if (confirmText) confirmText.textContent = 'delete';
-        if (confirmSpinner) confirmSpinner.hidden = true;
-      }
-      return;
-    }
-
-    closeDialog('confirm-dialog');
-    isClosing = true;
-    closeDialog('edit-dialog');
-    currentlyEditingItem = null;
-
-    const executeDelete = async () => {
-      const token = getAdminToken();
-      try {
-        const res = await deleteArchiveItem(type, id, token);
-        if (handleUnauthorized(res)) return;
-        const data = await res.json();
-        if (res.ok && data.success) {
-          toast({
-            key: `delete-${type}-${id}`,
-            type: 'info',
-            title: 'deleted',
-            name: displayTitle,
-            message: ' was removed'
-          });
-          options.onArchiveUpdated();
-        } else {
-          toast({
-            key: `delete-${type}-${id}`,
-            type: 'error',
-            title: "couldn't delete",
-            message: data?.error || displayTitle,
-            action: { label: 'retry', onClick: executeDelete }
-          });
-        }
-      } catch {
+    try {
+      const res = await deleteArchiveItem(type, id, token);
+      if (handleUnauthorized(res)) return;
+      const data = await res.json();
+      if (!res.ok || !data.success) {
         toast({
-          key: `delete-${type}-${id}`,
+          key: `trash-${type}-${id}`,
           type: 'error',
-          title: "couldn't delete",
-          message: 'connection failed',
-          action: { label: 'retry', onClick: executeDelete }
+          title: "couldn't move to trash",
+          message: data?.error || displayTitle
         });
+        return;
       }
-    };
 
-    executeDelete();
+      isClosing = true;
+      closeDialog('edit-dialog');
+      currentlyEditingItem = null;
+      await options.onArchiveUpdated();
+
+      toast({
+        key: `trash-${type}-${id}`,
+        type: 'info',
+        title: 'moved to trash',
+        name: displayTitle,
+        action: {
+          label: 'undo',
+          onClick: async () => {
+            const restoreRes = await restoreTrashItem(type, id, getAdminToken());
+            if (handleUnauthorized(restoreRes)) return;
+            if (restoreRes.ok) {
+              await options.onArchiveUpdated();
+              toast({ key: `restore-${type}-${id}`, type: 'success', title: 'restored', message: displayTitle });
+            }
+          }
+        }
+      });
+    } catch {
+      toast({
+        key: `trash-${type}-${id}`,
+        type: 'error',
+        title: "couldn't move to trash",
+        message: 'connection failed'
+      });
+    }
   });
 
   editForm?.addEventListener('submit', async (e: Event) => {
@@ -520,7 +634,8 @@ export function initEditor(options: {
       date: (document.getElementById('edit-date') as HTMLInputElement).value,
       location: (document.getElementById('edit-location') as HTMLInputElement).value,
       desc: plaintextToHtml((document.getElementById('edit-desc') as HTMLTextAreaElement).value),
-      aspectRatio: parseFloat((document.getElementById('edit-aspect-ratio') as HTMLInputElement).value || '1.0')
+      aspectRatio: parseFloat((document.getElementById('edit-aspect-ratio') as HTMLInputElement).value || '1.0'),
+      isHidden: !!hiddenInput?.checked
     };
 
     if (type === 'photo') {
@@ -530,6 +645,7 @@ export function initEditor(options: {
       payload.music = (document.getElementById('edit-music') as HTMLInputElement).value;
     }
 
+    const editOriginalFile = selectedEditFile;
     const editPhotoBlob = processedEditPhotoBlob;
     const editThumbBlob = processedEditThumbBlob;
     const editRawBlob = processedEditRawBlob;
@@ -557,21 +673,38 @@ export function initEditor(options: {
           fileFormData.append('raw', editRawBlob, 'raw.webp');
           if (editLbBlob) fileFormData.append('lb', editLbBlob, 'lb.webp');
 
+          let pendingOriginalKey: string | null = null;
+          if (editOriginalFile) {
+            const meta = await uploadOriginalMultipart(editOriginalFile, token, (pct) => {
+              if (!mobile) {
+                toast({ key: replaceKey, type: 'progress', title: 'replacing image', name: displayTitle, pct: Math.round(pct * 0.7) });
+              }
+            });
+            pendingOriginalKey = meta.originalKey;
+            fileFormData.append('originalKey', meta.originalKey);
+            fileFormData.append('originalFilename', meta.originalFilename);
+            fileFormData.append('originalMime', meta.originalMime);
+            fileFormData.append('originalSize', String(meta.originalSize));
+          }
+
           if (!mobile) {
-            toast({ key: replaceKey, type: 'progress', title: 'replacing image', name: displayTitle, pct: 0 });
+            toast({ key: replaceKey, type: 'progress', title: 'replacing image', name: displayTitle, pct: editOriginalFile ? 70 : 0 });
           }
 
           const fileRes = await replacePhotoItem(id, fileFormData, token, (pct) => {
             if (!mobile) {
-              toast({ key: replaceKey, type: 'progress', title: 'replacing image', name: displayTitle, pct });
+              const base = editOriginalFile ? 70 : 0;
+              toast({ key: replaceKey, type: 'progress', title: 'replacing image', name: displayTitle, pct: base + Math.round((pct * (100 - base)) / 100) });
             }
           });
 
           if (handleUnauthorized(fileRes)) {
+            if (pendingOriginalKey) await cleanupPendingOriginal(pendingOriginalKey, token);
             if (mobile) setSavingUI(false);
             return;
           }
           if (!fileRes.ok || !fileRes.data?.success) {
+            if (pendingOriginalKey) await cleanupPendingOriginal(pendingOriginalKey, token);
             if (mobile) {
               setSavingUI(false);
               if (editSubmitErr) editSubmitErr.textContent = "couldn't save. your changes are still here.";

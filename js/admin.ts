@@ -6,6 +6,7 @@ import { initUploader } from './admin/uploader.js';
 import { initEditor, openEditModal } from './admin/editor.js';
 import { initCatalog, loadArchives, getArchivesList } from './admin/catalog.js';
 import { initUtilities } from './admin/utilities.js';
+import { initTrash, openTrashModal, refreshTrashCount } from './admin/trash.js';
 import { initAdminScrollbar } from './admin/scrollbar.js';
 
 installDialogLightDismissFallback();
@@ -26,8 +27,14 @@ initCatalog({
   onOpenEdit: (type, id) => openEditModal(type, id, getArchivesList())
 });
 
+initTrash({
+  onArchiveUpdated: loadArchives
+});
+
 initUtilities({
-  onDbSorted: loadArchives
+  onDbSorted: loadArchives,
+  onOpenTrash: openTrashModal,
+  onRefreshTrashCount: refreshTrashCount
 });
 
 initAdminScrollbar();

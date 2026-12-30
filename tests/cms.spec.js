@@ -12,9 +12,47 @@ const MOCK_PHOTOS = [
     thumb: '/icons/aperture-red.svg',
     aspectRatio: 0.729,
     hero_slide: 0,
+    is_hidden: 0,
+    has_original: true,
+    original_filename: 'DSC001.DNG',
+    original_mime: 'image/x-adobe-dng',
+    original_size: 24000000,
     created_at: '2026-08-23T10:00:00Z'
   }
 ];
+
+function mockOriginalMultipart(page) {
+  return Promise.all([
+    page.route('**/api/admin/originals/multipart/start', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ key: 'originals/test-uuid.png', uploadId: 'up-1', chunkSize: 8 * 1024 * 1024 })
+      });
+    }),
+    page.route('**/api/admin/originals/multipart/part*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ partNumber: 1, etag: 'etag-1' })
+      });
+    }),
+    page.route('**/api/admin/originals/multipart/complete', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, key: 'originals/test-uuid.png' })
+      });
+    }),
+    page.route('**/api/admin/originals/cleanup', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true })
+      });
+    })
+  ]);
+}
 
 test.describe('Vanpics Darkroom CMS Tests', () => {
   test.beforeEach(async ({ page }) => {
@@ -39,6 +77,14 @@ test.describe('Vanpics Darkroom CMS Tests', () => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify([])
+      });
+    });
+
+    await page.route('**/api/admin/trash*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ photos: [], videos: [] })
       });
     });
 
@@ -78,7 +124,7 @@ test.describe('Vanpics Darkroom CMS Tests', () => {
     await expect(dialog).not.toBeVisible();
   });
 
-  test('Edit modal tracks dirty state, saves with toast, and deletes via confirm dialog', async ({ page }) => {
+  test('Edit modal tracks dirty state, saves with toast, and moves to trash with undo', async ({ page }) => {
     await page.route('**/api/admin/photo/1', async (route) => {
       if (route.request().method() === 'PUT') {
         await route.fulfill({
@@ -90,7 +136,7 @@ test.describe('Vanpics Darkroom CMS Tests', () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ success: true })
+          body: JSON.stringify({ success: true, trashed: true })
         });
       } else {
         await route.continue();
@@ -111,10 +157,9 @@ test.describe('Vanpics Darkroom CMS Tests', () => {
 
     await page.locator('.asset-card').first().click();
     await page.locator('#edit-delete-btn').click();
-    await expect(page.locator('#confirm-dialog')).toBeVisible();
-    await page.locator('#btn-confirm-delete').click();
 
-    await expect(page.locator('.toast-card--info')).toContainText('deleted');
+    await expect(page.locator('.toast-card--info')).toContainText('moved to trash');
+    await expect(page.locator('.toast-card--info .toast-action-btn')).toHaveText('undo');
     await expect(page.locator('.toast-card--info')).toHaveAttribute('role', 'status');
   });
 
@@ -142,6 +187,7 @@ test.describe('Vanpics Darkroom CMS Tests', () => {
     const photos = [...MOCK_PHOTOS];
     let nextId = 2;
 
+    await mockOriginalMultipart(page);
     await page.unroute('**/api/photos*');
     await page.route('**/api/photos*', async (route) => {
       await route.fulfill({
@@ -167,6 +213,9 @@ test.describe('Vanpics Darkroom CMS Tests', () => {
         thumb: '/icons/aperture-red.svg',
         aspectRatio: 1,
         hero_slide: heroMatch?.[1] === 'true' ? 1 : 0,
+        is_hidden: 0,
+        has_original: true,
+        original_filename: 'test.png',
         created_at: new Date().toISOString()
       };
       photos.push(created);
@@ -185,6 +234,7 @@ test.describe('Vanpics Darkroom CMS Tests', () => {
         if (target) {
           target.category = payload.category;
           target.hero_slide = payload.heroSlide ? 1 : 0;
+          target.is_hidden = payload.isHidden ? 1 : 0;
         }
         await route.fulfill({
           status: 200,
@@ -196,7 +246,6 @@ test.describe('Vanpics Darkroom CMS Tests', () => {
       }
     });
 
-    // Add photo modal: defaults, keyboard navigation, row click, video tab hides both
     await page.locator('#btn-open-upload-modal').click();
     await expect(page.locator('#upload-cat-photographs')).toBeChecked();
     await expect(page.locator('#hero-slide')).not.toBeChecked();
@@ -214,7 +263,6 @@ test.describe('Vanpics Darkroom CMS Tests', () => {
     await page.locator('#tab-photo').click();
 
     await page.locator('#title').fill('new figure');
-    // Tiny valid 1x1 PNG
     const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
     await page.locator('#file-input-photo').setInputFiles({
       name: 'test.png',
@@ -232,12 +280,11 @@ test.describe('Vanpics Darkroom CMS Tests', () => {
     await expect(page.locator('#edit-hero-slide')).toBeChecked();
     await expect(page.locator('#edit-submit-btn')).toBeDisabled();
 
-    // Edit existing asset: change category and carousel checkbox
     await page.locator('#edit-dialog .cat-seg', { hasText: 'photographs' }).click();
     await expect(page.locator('#edit-cat-photographs')).toBeChecked();
     await expect(page.locator('#edit-submit-btn')).toBeEnabled();
 
-    await page.locator('#edit-dialog label.checkbox-row').click({ position: { x: 24, y: 20 } });
+    await page.locator('#edit-dialog label[for="edit-hero-slide"]').click({ position: { x: 24, y: 20 } });
     await expect(page.locator('#edit-hero-slide')).not.toBeChecked();
 
     await page.locator('#edit-submit-btn').click();
@@ -247,6 +294,189 @@ test.describe('Vanpics Darkroom CMS Tests', () => {
     await page.locator('.asset-card', { hasText: 'new figure' }).click();
     await expect(page.locator('#edit-cat-photographs')).toBeChecked();
     await expect(page.locator('#edit-hero-slide')).not.toBeChecked();
+  });
+
+  test('Context menu ordering, keyboard Shift+F10, Escape focus return, and hide/publish', async ({ page }) => {
+    const item = { ...MOCK_PHOTOS[0] };
+    await page.unroute('**/api/photos*');
+    await page.route('**/api/photos*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([item])
+      });
+    });
+    await page.route('**/api/admin/photo/1', async (route) => {
+      if (route.request().method() === 'PUT') {
+        const body = route.request().postDataJSON();
+        item.is_hidden = body.isHidden ? 1 : 0;
+        item.hero_slide = body.heroSlide ? 1 : 0;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true })
+        });
+      } else {
+        await route.continue();
+      }
+    });
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const card = page.locator('.asset-card').first();
+    await card.focus();
+    await page.keyboard.press('Shift+F10');
+
+    const menu = page.locator('#cms-context-menu');
+    await expect(menu).toBeVisible();
+
+    const labels = await menu.locator('[role="menuitem"]').allTextContents();
+    expect(labels).toEqual([
+      'edit',
+      'feature in carousel',
+      'hide',
+      'copy media link',
+      'download original',
+      'select',
+      'move to trash'
+    ]);
+
+    // Arrow navigation and Escape focus return
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.locator('[role="menuitem"]').nth(1)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(card).toBeFocused();
+
+    // Right-click hide -> badge appears and label flips to publish
+    await card.click({ button: 'right' });
+    await menu.locator('[role="menuitem"]', { hasText: 'hide' }).click();
+    await expect(card.locator('.badge-hidden')).toHaveText('hidden');
+
+    await card.click({ button: 'right' });
+    await expect(menu.locator('[role="menuitem"]', { hasText: 'publish' })).toBeVisible();
+  });
+
+  test('Multi-select mode, Shift+click range, multi context menu, and partial failure retention', async ({ page }) => {
+    const photos = [
+      { ...MOCK_PHOTOS[0], id: 1, title: 'alpha', date: '2026-03-01' },
+      { ...MOCK_PHOTOS[0], id: 2, title: 'beta', date: '2026-02-01', has_original: false },
+      { ...MOCK_PHOTOS[0], id: 3, title: 'gamma', date: '2026-01-01' }
+    ];
+    await page.unroute('**/api/photos*');
+    await page.route('**/api/photos*', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(photos) });
+    });
+    await page.route('**/api/admin/photo/*', async (route) => {
+      if (route.request().method() === 'DELETE') {
+        const id = Number(route.request().url().split('/').pop());
+        if (id === 2) {
+          await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom' }) });
+          return;
+        }
+        const idx = photos.findIndex((p) => p.id === id);
+        if (idx >= 0) photos.splice(idx, 1);
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, trashed: true }) });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+
+    // Enter select mode via hover circle on first card
+    const firstCard = page.locator('.asset-card').nth(0);
+    await firstCard.hover();
+    await firstCard.locator('.card-select-btn').click();
+    await expect(page.locator('#selection-bar')).toBeVisible();
+    await expect(page.locator('#selection-count')).toHaveText('1 selected');
+
+    // Shift+click third card selects all 3
+    await page.locator('.asset-card').nth(2).click({ modifiers: ['Shift'] });
+    await expect(page.locator('#selection-count')).toHaveText('3 selected');
+
+    // Right-click selected item shows multi menu
+    await page.locator('.asset-card').nth(1).click({ button: 'right' });
+    const menu = page.locator('#cms-context-menu');
+    const multiLabels = await menu.locator('[role="menuitem"]').allTextContents();
+    expect(multiLabels).toEqual([
+      'add to carousel',
+      'remove from carousel',
+      'download',
+      'move 3 items to trash'
+    ]);
+
+    // Move 3 items to trash where id=2 fails -> keeps id=2 selected
+    await menu.locator('[role="menuitem"]', { hasText: 'move 3 items to trash' }).click();
+    await expect(page.locator('.toast-card--error')).toContainText('moved 2 of 3 to trash');
+    await expect(page.locator('.asset-card')).toHaveCount(1);
+    await expect(page.locator('.asset-card').first()).toHaveClass(/is-selected/);
+    await expect(page.locator('#selection-count')).toHaveText('1 selected');
+
+    // Escape clears selection
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#selection-bar')).toBeHidden();
+  });
+
+  test('Trash modal restores items and requires count confirmation to delete forever', async ({ page }) => {
+    const trashedPhotos = [
+      {
+        ...MOCK_PHOTOS[0],
+        id: 10,
+        title: 'trashed one',
+        is_hidden: 1,
+        hero_slide: 1,
+        deleted_at: '2026-12-30 12:00:00'
+      },
+      {
+        ...MOCK_PHOTOS[0],
+        id: 11,
+        title: 'trashed two',
+        is_hidden: 0,
+        hero_slide: 0,
+        deleted_at: '2026-12-29 12:00:00'
+      }
+    ];
+
+    await page.unroute('**/api/admin/trash*');
+    await page.route('**/api/admin/trash*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ photos: trashedPhotos, videos: [] })
+      });
+    });
+
+    await page.route('**/api/admin/photo/*/restore', async (route) => {
+      const id = Number(route.request().url().split('/').slice(-2, -1)[0]);
+      const idx = trashedPhotos.findIndex((p) => p.id === id);
+      if (idx >= 0) trashedPhotos.splice(idx, 1);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
+    });
+
+    await page.route('**/api/admin/photo/*/permanent', async (route) => {
+      const id = Number(route.request().url().split('/').slice(-2, -1)[0]);
+      const idx = trashedPhotos.findIndex((p) => p.id === id);
+      if (idx >= 0) trashedPhotos.splice(idx, 1);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
+    });
+
+    await page.locator('#btn-open-utilities-modal').click();
+    await page.locator('#btn-open-trash').click();
+    await expect(page.locator('#trash-dialog')).toBeVisible();
+    await expect(page.locator('.trash-row')).toHaveCount(2);
+    await expect(page.locator('.trash-row').first()).toContainText('hidden');
+    await expect(page.locator('.trash-row').first()).toContainText('carousel');
+
+    // Restore first item
+    await page.locator('.trash-row').first().locator('[data-action="restore"]').click();
+    await expect(page.locator('.trash-row')).toHaveCount(1);
+
+    // Permanent delete asks for confirmation with count
+    await page.locator('.trash-row').first().locator('[data-action="delete-forever"]').click();
+    await expect(page.locator('#confirm-dialog')).toBeVisible();
+    await expect(page.locator('#confirm-dialog-title')).toHaveText('delete 1 item forever?');
+    await page.locator('#btn-confirm-delete').click();
+    await expect(page.locator('#trash-items-list')).toContainText('trash is empty');
   });
 
   test('Redirects to login.html if no admin token is stored', async ({ page }) => {

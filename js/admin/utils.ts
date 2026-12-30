@@ -3,6 +3,7 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.en
 // Client-side file size limits (match worker limits)
 export const MAX_IMAGE_BYTES = 30 * 1024 * 1024;  // 30 MB
 export const MAX_VIDEO_BYTES = 60 * 1024 * 1024; // 60 MB (prevents 128MB worker RAM exhaustion on multipart buffering)
+export const MAX_ORIGINAL_BYTES = 500 * 1024 * 1024; // 500 MB (multipart upload to R2)
 
 // Local placeholder data URI (no external requests)
 export const PLACEHOLDER_SRC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" fill="%23222"><rect width="100" height="100"/><text x="50" y="55" text-anchor="middle" fill="%23555" font-size="11" font-family="monospace">no img</text></svg>');
@@ -164,4 +165,131 @@ export function parseDate(item: any): Date {
   }
   
   return new Date(0);
+}
+
+export function isDngFile(file: File): boolean {
+  const name = (file.name || '').toLowerCase();
+  const type = (file.type || '').toLowerCase();
+  return name.endsWith('.dng') || type === 'image/x-adobe-dng' || type === 'image/dng';
+}
+
+export function inferOriginalMime(file: File): string {
+  const rawType = (file.type || '').split(';')[0].trim();
+  if (rawType) return rawType;
+  const name = (file.name || '').toLowerCase();
+  if (name.endsWith('.dng')) return 'image/x-adobe-dng';
+  if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+  if (name.endsWith('.png')) return 'image/png';
+  if (name.endsWith('.webp')) return 'image/webp';
+  if (name.endsWith('.tif') || name.endsWith('.tiff')) return 'image/tiff';
+  if (name.endsWith('.heic')) return 'image/heic';
+  if (name.endsWith('.cr2') || name.endsWith('.cr3')) return 'image/x-canon-cr2';
+  if (name.endsWith('.nef')) return 'image/x-nikon-nef';
+  if (name.endsWith('.arw')) return 'image/x-sony-arw';
+  return 'application/octet-stream';
+}
+
+export type ConcurrencyResult<T, R> =
+  | { item: T; ok: true; value: R }
+  | { item: T; ok: false; error: unknown };
+
+export async function runWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>
+): Promise<ConcurrencyResult<T, R>[]> {
+  if (items.length === 0) return [];
+  const results = new Array<ConcurrencyResult<T, R>>(items.length);
+  let nextIdx = 0;
+
+  const worker = async () => {
+    while (true) {
+      const idx = nextIdx++;
+      if (idx >= items.length) return;
+      const item = items.at(idx)!;
+      try {
+        const value = await fn(item);
+        results.splice(idx, 1, { item, ok: true, value });
+      } catch (error) {
+        results.splice(idx, 1, { item, ok: false, error });
+      }
+    }
+  };
+
+  const count = Math.min(Math.max(1, limit), items.length);
+  await Promise.all(Array.from({ length: count }, () => worker()));
+  return results;
+}
+
+// Scans a DNG binary for the largest embedded JPEG preview (SOI FF D8 FF ... EOI FF D9).
+// Returns null if none is found or if the file exceeds 150 MB.
+export async function extractEmbeddedJpegFromDng(file: File): Promise<Blob | null> {
+  if (file.size > 150 * 1024 * 1024) return null;
+  try {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const len = bytes.length;
+    let bestStart = -1;
+    let bestEnd = -1;
+    let bestLen = 10 * 1024; // ignore tiny thumbnails < 10 KB
+
+    let i = 0;
+    while (i < len - 3) {
+      if (bytes[i] === 0xff && bytes[i + 1] === 0xd8 && bytes[i + 2] === 0xff) {
+        const start = i;
+        let j = i + 3;
+        // Walk forward until next EOI marker
+        while (j < len - 1) {
+          if (bytes[j] === 0xff && bytes[j + 1] === 0xd9) {
+            const end = j + 2;
+            const segLen = end - start;
+            if (segLen > bestLen) {
+              bestLen = segLen;
+              bestStart = start;
+              bestEnd = end;
+            }
+            i = end;
+            break;
+          }
+          j++;
+        }
+        if (j >= len - 1) break;
+        continue;
+      }
+      i++;
+    }
+
+    if (bestStart === -1 || bestEnd <= bestStart) return null;
+    return new Blob([bytes.subarray(bestStart, bestEnd)], { type: 'image/jpeg' });
+  } catch {
+    return null;
+  }
+}
+
+export function createDngPlaceholderCanvas(filename: string): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200;
+  canvas.height = 900;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  ctx.fillStyle = '#0d0c0c';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = '#232323';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(48, 48, canvas.width - 96, canvas.height - 96);
+
+  ctx.fillStyle = '#e0b04e';
+  ctx.font = '500 56px "DM Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('dng', canvas.width / 2, canvas.height / 2 - 28);
+
+  const label = filename.length > 42 ? `${filename.slice(0, 39)}...` : filename;
+  ctx.fillStyle = '#8f8b83';
+  ctx.font = '400 26px "DM Mono", monospace';
+  ctx.fillText(label || 'raw original', canvas.width / 2, canvas.height / 2 + 40);
+
+  return canvas;
 }

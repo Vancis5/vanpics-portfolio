@@ -52,7 +52,7 @@ export function corsHeaders(request, env) {
   const headers = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Token, X-Remember, Range, X-Test-Run',
-    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Disposition',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
     // Override Cloudflare's injected Permissions-Policy to suppress browser warnings
@@ -74,7 +74,7 @@ export function publicMediaCorsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
-    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Disposition',
     'Access-Control-Max-Age': '86400',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   };

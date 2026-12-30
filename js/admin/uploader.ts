@@ -1,5 +1,13 @@
-import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, plaintextToHtml } from './utils.js';
-import { uploadArchiveItem } from './api.js';
+import {
+  MAX_ORIGINAL_BYTES,
+  MAX_VIDEO_BYTES,
+  PLACEHOLDER_SRC,
+  plaintextToHtml,
+  isDngFile,
+  extractEmbeddedJpegFromDng,
+  createDngPlaceholderCanvas,
+} from './utils.js';
+import { uploadArchiveItem, uploadOriginalMultipart, cleanupPendingOriginal, ApiHttpError } from './api.js';
 import { resizeImage } from './pipeline.js';
 import { stripVideoMetadata } from './video-metadata.js';
 import { openDialog, closeDialog, isMobileModalView, formatBytes, confirmDiscardChanges } from './ui.js';
@@ -12,7 +20,10 @@ let selectedFile: File | null = null;
 let selectedVideoFile: File | null = null;
 let selectedPosterFile: File | null = null;
 let activeVideoObjectUrl: string | null = null;
+let activePhotoObjectUrl: string | null = null;
+let activePreviewOverrideUrl: string | null = null;
 let computedAspectRatio = 1.0;
+let isDngNeedsPreview = false;
 
 let processedPhotoBlob: Blob | null = null;
 let processedThumbBlob: Blob | null = null;
@@ -25,6 +36,20 @@ function clearActiveVideoObjectUrl() {
   if (activeVideoObjectUrl) {
     URL.revokeObjectURL(activeVideoObjectUrl);
     activeVideoObjectUrl = null;
+  }
+}
+
+function clearActivePhotoObjectUrl() {
+  if (activePhotoObjectUrl) {
+    URL.revokeObjectURL(activePhotoObjectUrl);
+    activePhotoObjectUrl = null;
+  }
+}
+
+function clearActivePreviewOverrideUrl() {
+  if (activePreviewOverrideUrl) {
+    URL.revokeObjectURL(activePreviewOverrideUrl);
+    activePreviewOverrideUrl = null;
   }
 }
 
@@ -102,15 +127,25 @@ function checkFormState() {
 
 export function resetFileSelection() {
   clearActiveVideoObjectUrl();
+  clearActivePhotoObjectUrl();
+  clearActivePreviewOverrideUrl();
   selectedFile = null;
   selectedVideoFile = null;
   selectedPosterFile = null;
+  isDngNeedsPreview = false;
   processedPhotoBlob = null;
   processedThumbBlob = null;
   processedRawBlob = null;
   processedLbBlob = null;
   processedVideoBlob = null;
   processedPosterBlob = null;
+
+  const dngBar = document.getElementById('dng-preview-bar');
+  if (dngBar) dngBar.hidden = true;
+  const dngHint = document.getElementById('dng-preview-hint');
+  if (dngHint) dngHint.textContent = 'no browser preview — placeholder will be used';
+  const dngInput = document.getElementById('file-input-dng-preview') as HTMLInputElement | null;
+  if (dngInput) dngInput.value = '';
 
   const toggleStage = (emptyId: string, previewId: string, zoneId: string, hasFile: boolean) => {
     const emptyEl = document.getElementById(emptyId);
@@ -147,35 +182,101 @@ export function resetFileSelection() {
   checkFormState();
 }
 
-async function processImagePipeline(imgSrc: string) {
-  const img = new Image();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error('image decode failed'));
-      img.src = imgSrc;
-    });
-  } catch {
-    setInlineError('upload-photo-error', 'failed to decode image file');
-    return;
+async function buildDerivativesFromSource(source: HTMLImageElement | HTMLCanvasElement, errId = 'upload-photo-error'): Promise<boolean> {
+  const w = source instanceof HTMLImageElement ? source.width : source.width;
+  const h = source instanceof HTMLImageElement ? source.height : source.height;
+  if (w > 0 && h > 0) {
+    computedAspectRatio = parseFloat((w / h).toFixed(4));
   }
-
-  computedAspectRatio = parseFloat((img.width / img.height).toFixed(4));
-  processedPhotoBlob = await resizeImage(img, 2500, 0.75);
-  processedRawBlob = await resizeImage(img, 4000, 0.95);
-  processedLbBlob = await resizeImage(img, 1600, 0.8);
-  processedThumbBlob = await resizeImage(img, 600, 0.75);
+  processedPhotoBlob = await resizeImage(source, 2500, 0.75);
+  processedRawBlob = await resizeImage(source, 4000, 0.95);
+  processedLbBlob = await resizeImage(source, 1600, 0.8);
+  processedThumbBlob = await resizeImage(source, 600, 0.75);
 
   if (!processedPhotoBlob || !processedThumbBlob || !processedRawBlob || !processedLbBlob) {
-    setInlineError('upload-photo-error', 'image compression failed');
+    setInlineError(errId, 'image compression failed');
     processedPhotoBlob = null;
     processedThumbBlob = null;
     checkFormState();
+    return false;
+  }
+
+  setInlineError(errId, '');
+  checkFormState();
+  return true;
+}
+
+async function decodeImageUrl(imgSrc: string): Promise<HTMLImageElement> {
+  const img = new Image();
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error('image decode failed'));
+    img.src = imgSrc;
+  });
+  return img;
+}
+
+async function processPhotoFilePipeline(file: File, imgSrc: string) {
+  const imgEl = document.getElementById('image-preview-photo') as HTMLImageElement | null;
+  const dngBar = document.getElementById('dng-preview-bar');
+  const dngHint = document.getElementById('dng-preview-hint');
+
+  try {
+    const img = await decodeImageUrl(imgSrc);
+    if (selectedFile !== file) return;
+    isDngNeedsPreview = false;
+    if (dngBar) dngBar.hidden = true;
+    await buildDerivativesFromSource(img);
+    return;
+  } catch {
+    if (selectedFile !== file) return;
+  }
+
+  if (isDngFile(file)) {
+    // Try extracting an embedded JPEG preview from the DNG container.
+    const embedded = await extractEmbeddedJpegFromDng(file);
+    if (selectedFile !== file) return;
+    if (embedded) {
+      clearActivePreviewOverrideUrl();
+      const embUrl = URL.createObjectURL(embedded);
+      activePreviewOverrideUrl = embUrl;
+      try {
+        const img = await decodeImageUrl(embUrl);
+        if (selectedFile !== file) return;
+        if (imgEl) imgEl.src = embUrl;
+        isDngNeedsPreview = false;
+        if (dngBar) dngBar.hidden = false;
+        if (dngHint) dngHint.textContent = 'using embedded dng preview — original file kept untouched';
+        await buildDerivativesFromSource(img);
+        return;
+      } catch {
+        clearActivePreviewOverrideUrl();
+      }
+    }
+
+    // No browser-decodable preview — use clean darkroom placeholder while letting user attach one.
+    const placeholder = createDngPlaceholderCanvas(file.name);
+    if (imgEl) imgEl.src = placeholder.toDataURL('image/webp', 0.85) || PLACEHOLDER_SRC;
+    isDngNeedsPreview = true;
+    if (dngBar) dngBar.hidden = false;
+    if (dngHint) dngHint.textContent = 'no browser preview — placeholder will be used';
+    await buildDerivativesFromSource(placeholder);
     return;
   }
 
-  setInlineError('upload-photo-error', '');
+  setInlineError('upload-photo-error', 'failed to decode image file');
+  processedPhotoBlob = null;
+  processedThumbBlob = null;
   checkFormState();
+}
+
+async function processImagePipeline(imgSrc: string) {
+  try {
+    const img = await decodeImageUrl(imgSrc);
+    await buildDerivativesFromSource(img);
+  } catch {
+    setInlineError('upload-photo-error', 'failed to decode image file');
+  }
 }
 
 async function processVideoPipeline(videoFile: File, objectUrl: string) {
@@ -297,11 +398,18 @@ export function initUploader(options: {
 
   function clearSingleFile(kind: 'photo' | 'video' | 'poster') {
     if (kind === 'photo') {
+      clearActivePhotoObjectUrl();
+      clearActivePreviewOverrideUrl();
       selectedFile = null;
+      isDngNeedsPreview = false;
       processedPhotoBlob = null;
       processedThumbBlob = null;
       processedRawBlob = null;
       processedLbBlob = null;
+      const dngBar = document.getElementById('dng-preview-bar');
+      if (dngBar) dngBar.hidden = true;
+      const dngInput = document.getElementById('file-input-dng-preview') as HTMLInputElement | null;
+      if (dngInput) dngInput.value = '';
       (document.getElementById('image-preview-photo') as HTMLImageElement | null)?.setAttribute('src', '');
       const inp = document.getElementById('file-input-photo') as HTMLInputElement | null;
       if (inp) inp.value = '';
@@ -375,35 +483,45 @@ export function initUploader(options: {
     const isPhoto = kind === 'photo';
     const errId = isPhoto ? 'upload-photo-error' : 'upload-poster-error';
     const zoneId = isPhoto ? 'drop-zone-photo' : 'drop-zone-poster';
-    if (!file.type.startsWith('image/')) {
-      setInlineError(errId, "that file type isn't supported. use jpeg, png or webp.", zoneId);
+    const dngAllowed = isPhoto && isDngFile(file);
+    if (!file.type.startsWith('image/') && !dngAllowed) {
+      setInlineError(
+        errId,
+        isPhoto ? "that file type isn't supported. use jpeg, png, webp or dng." : "that file type isn't supported. use jpeg, png or webp.",
+        zoneId
+      );
       return;
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setInlineError(errId, `that file is too large. the limit is ${MAX_IMAGE_BYTES / 1024 / 1024} mb.`, zoneId);
+    if (file.size > MAX_ORIGINAL_BYTES) {
+      setInlineError(errId, `that file is too large. the limit is ${MAX_ORIGINAL_BYTES / 1024 / 1024} mb.`, zoneId);
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const src = ev.target?.result as string;
-      if (!src) return;
-      if (isPhoto) {
-        selectedFile = file;
-        const imgEl = document.getElementById('image-preview-photo') as HTMLImageElement | null;
-        const nameEl = document.getElementById('upload-photo-filename');
-        const sizeEl = document.getElementById('upload-photo-filesize');
-        if (imgEl) imgEl.src = src;
-        if (nameEl) nameEl.textContent = file.name;
-        if (sizeEl) sizeEl.textContent = formatBytes(file.size);
-        const emptyEl = document.getElementById('drop-empty-photo');
-        const prevEl = document.getElementById('preview-container-photo');
-        if (emptyEl) emptyEl.hidden = true;
-        if (prevEl) prevEl.hidden = false;
-        dropZonePhoto?.classList.add('has-file');
-        setInlineError(errId, '', zoneId);
-        processImagePipeline(src);
-      } else {
+    if (isPhoto) {
+      clearActivePhotoObjectUrl();
+      clearActivePreviewOverrideUrl();
+      selectedFile = file;
+      const objUrl = URL.createObjectURL(file);
+      activePhotoObjectUrl = objUrl;
+
+      const imgEl = document.getElementById('image-preview-photo') as HTMLImageElement | null;
+      const nameEl = document.getElementById('upload-photo-filename');
+      const sizeEl = document.getElementById('upload-photo-filesize');
+      if (imgEl) imgEl.src = objUrl;
+      if (nameEl) nameEl.textContent = file.name;
+      if (sizeEl) sizeEl.textContent = formatBytes(file.size);
+      const emptyEl = document.getElementById('drop-empty-photo');
+      const prevEl = document.getElementById('preview-container-photo');
+      if (emptyEl) emptyEl.hidden = true;
+      if (prevEl) prevEl.hidden = false;
+      dropZonePhoto?.classList.add('has-file');
+      setInlineError(errId, '', zoneId);
+      processPhotoFilePipeline(file, objUrl);
+    } else {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const src = ev.target?.result as string;
+        if (!src) return;
         selectedPosterFile = file;
         const imgEl = document.getElementById('image-preview-poster') as HTMLImageElement | null;
         const nameEl = document.getElementById('upload-poster-filename');
@@ -416,9 +534,9 @@ export function initUploader(options: {
         document.getElementById('drop-zone-poster')?.classList.add('has-file');
         setInlineError(errId, '', zoneId);
         processPosterPipeline(src);
-      }
-    };
-    reader.readAsDataURL(file);
+      };
+      reader.readAsDataURL(file);
+    }
   }
 
   function setupDropZone(zoneId: string, inputId: string, replaceBtnId: string, clearBtnId: string, kind: 'photo' | 'video' | 'poster') {
@@ -469,6 +587,29 @@ export function initUploader(options: {
   setupDropZone('drop-zone-video', 'file-input-video', 'remove-btn-video', 'clear-btn-video', 'video');
   setupDropZone('drop-zone-poster', 'file-input-poster', 'remove-btn-poster', 'clear-btn-poster', 'poster');
 
+  const dngPreviewBtn = document.getElementById('btn-dng-preview');
+  const dngPreviewInput = document.getElementById('file-input-dng-preview') as HTMLInputElement | null;
+  dngPreviewBtn?.addEventListener('click', () => {
+    if (!isUploading) dngPreviewInput?.click();
+  });
+  dngPreviewInput?.addEventListener('change', async () => {
+    const previewFile = dngPreviewInput.files?.[0];
+    if (!previewFile || !selectedFile) return;
+    if (!previewFile.type.startsWith('image/')) {
+      setInlineError('upload-photo-error', 'preview must be jpeg, png or webp');
+      return;
+    }
+    clearActivePreviewOverrideUrl();
+    const url = URL.createObjectURL(previewFile);
+    activePreviewOverrideUrl = url;
+    const imgEl = document.getElementById('image-preview-photo') as HTMLImageElement | null;
+    if (imgEl) imgEl.src = url;
+    const dngHint = document.getElementById('dng-preview-hint');
+    if (dngHint) dngHint.textContent = `custom preview: ${previewFile.name}`;
+    isDngNeedsPreview = false;
+    await processImagePipeline(url);
+  });
+
   tabPhotoBtn?.addEventListener('click', () => { if (!isUploading) switchMode('photo'); });
   tabVideoBtn?.addEventListener('click', () => { if (!isUploading) switchMode('video'); });
 
@@ -514,6 +655,7 @@ export function initUploader(options: {
     if (currentMode === 'video' && (!processedVideoBlob || !processedPosterBlob)) return;
 
     const mode = currentMode;
+    const originalFileSnapshot = mode === 'photo' ? selectedFile : null;
     const titleVal = ((document.getElementById('title') as HTMLInputElement | null)?.value || '').trim();
     const displayTitle = titleVal || 'untitled';
     const dateVal = (document.getElementById('date') as HTMLInputElement | null)?.value || '';
@@ -545,14 +687,47 @@ export function initUploader(options: {
 
     const toastKey = `upload-${Date.now()}`;
 
+    const performUpload = async (onProgress: (pct: number) => void) => {
+      const token = getAdminToken();
+      let pendingOriginalKey: string | null = null;
+
+      try {
+        if (mode === 'photo' && originalFileSnapshot) {
+          const meta = await uploadOriginalMultipart(originalFileSnapshot, token, (pct) => {
+            onProgress(Math.round(pct * 0.75));
+          });
+          pendingOriginalKey = meta.originalKey;
+          formData.set('originalKey', meta.originalKey);
+          formData.set('originalFilename', meta.originalFilename);
+          formData.set('originalMime', meta.originalMime);
+          formData.set('originalSize', String(meta.originalSize));
+        }
+
+        const res = await uploadArchiveItem(mode, formData, token, (pct) => {
+          const base = originalFileSnapshot && mode === 'photo' ? 75 : 0;
+          const span = 100 - base;
+          onProgress(base + Math.round((pct * span) / 100));
+        });
+
+        if (!res.ok || !res.data?.success) {
+          if (pendingOriginalKey) {
+            await cleanupPendingOriginal(pendingOriginalKey, token);
+          }
+        }
+        return res;
+      } catch (err) {
+        if (pendingOriginalKey) {
+          await cleanupPendingOriginal(pendingOriginalKey, token);
+        }
+        throw err;
+      }
+    };
+
     if (isMobileModalView()) {
       setInlineError('upload-submit-error', '');
       setUploadingUI(true, 0);
-      const token = getAdminToken();
       try {
-        const res = await uploadArchiveItem(mode, formData, token, (pct) => {
-          setUploadingUI(true, pct);
-        });
+        const res = await performUpload((pct) => setUploadingUI(true, pct));
         if (handleUnauthorized(res)) {
           setUploadingUI(false);
           return;
@@ -575,8 +750,9 @@ export function initUploader(options: {
           const submitText = document.getElementById('submit-btn-text');
           if (submitText) submitText.textContent = 'try again';
         }
-      } catch {
+      } catch (err) {
         setUploadingUI(false);
+        if (err instanceof ApiHttpError && handleUnauthorized({ status: err.status })) return;
         setInlineError('upload-submit-error', 'upload failed. check your connection and try again.');
         const submitText = document.getElementById('submit-btn-text');
         if (submitText) submitText.textContent = 'try again';
@@ -590,7 +766,6 @@ export function initUploader(options: {
     syncControls('', false);
 
     const runUpload = async () => {
-      const token = getAdminToken();
       toast({
         key: toastKey,
         type: 'progress',
@@ -600,7 +775,7 @@ export function initUploader(options: {
       });
 
       try {
-        const res = await uploadArchiveItem(mode, formData, token, (pct) => {
+        const res = await performUpload((pct) => {
           toast({
             key: toastKey,
             type: 'progress',
@@ -634,12 +809,13 @@ export function initUploader(options: {
             action: { label: 'retry', onClick: runUpload }
           });
         }
-      } catch {
+      } catch (err) {
+        if (err instanceof ApiHttpError && handleUnauthorized({ status: err.status })) return;
         toast({
           key: toastKey,
           type: 'error',
           title: 'upload failed',
-          message: 'the connection dropped before it finished',
+          message: err instanceof Error ? err.message : 'the connection dropped before it finished',
           action: { label: 'retry', onClick: runUpload }
         });
       }

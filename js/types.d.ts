@@ -27,6 +27,12 @@ export interface Photo {
   aspectRatio?: number;
   hero_slide?: number | boolean | string;
   heroSlide?: boolean;
+  is_hidden?: number | boolean;
+  has_original?: boolean;
+  original_filename?: string | null;
+  original_mime?: string | null;
+  original_size?: number | null;
+  deleted_at?: string | null;
   category?: string;
   created_at?: string;
   type?: 'photo';
@@ -44,6 +50,8 @@ export interface Video {
   aspect_ratio?: number;
   aspectRatio?: number;
   music?: string;
+  is_hidden?: number | boolean;
+  deleted_at?: string | null;
   created_at?: string;
   type?: 'video';
 }
