@@ -43,7 +43,7 @@ export const APP_CONFIG = {
     mobileFadeDelay: 3000
   },
   smoothScroll: {
-    lerp: 0.09,
+    lerp: 0.12,
     wheelMultiplier: 1,
     resizeDebounce: 150,
     desyncThreshold: 5
