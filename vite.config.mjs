@@ -12,6 +12,12 @@ export default {
     },
     headers: {
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
+    },
+    proxy: {
+      '/api': {
+        target: 'https://vanpics-cms-api.lorzanofrancisevan.workers.dev',
+        changeOrigin: true
+      }
     }
   },
   preview: {

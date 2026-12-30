@@ -25,15 +25,15 @@
 :root {
   --font-serif: 'Cormorant Garamond', serif;
   --font-mono: 'DM Mono', monospace;
-  --bg: #0c0b09;
+  --bg: #070606;
   --text: #d9d1c1;
   --text-muted: #a39b8a;
   --text-placeholder: #7d7566;
   --line: #4a443a;
-  --focus-ring: #c9843f;
+  --focus-ring: #c9483f;
   --danger-line: #9a5148;
   --danger-text: #d0806f;
-  --ck-bg: #14120f;
+  --ck-bg: #0e0c0c;
   --ck-border: #6e6657;
   --ck-border-hover: #9a9180;
   --ck-checked: #e3c79a;
@@ -96,7 +96,7 @@ body {
   user-select: none;
 }
 
-/* Warm darkroom light leaks */
+/* Red darkroom safelight leaks */
 .login-leak {
   position: absolute;
   inset: 0;
@@ -106,13 +106,13 @@ body {
 .login-leak--main {
   mix-blend-mode: plus-lighter;
   background:
-    radial-gradient(ellipse 620px 520px at 100% 0%, hsla(31, 57%, 59%, 0.15), hsla(31, 57%, 59%, 0.045) 50%, transparent 100%),
-    radial-gradient(ellipse 980px 700px at 100% 58%, hsla(31, 48%, 52%, 0.143), hsla(31, 48%, 52%, 0.045) 45%, transparent 100%);
+    radial-gradient(ellipse 620px 520px at 100% 0%, hsla(4, 72%, 44%, 0.22), hsla(4, 70%, 38%, 0.065) 50%, transparent 100%),
+    radial-gradient(ellipse 980px 700px at 100% 58%, hsla(2, 66%, 38%, 0.2), hsla(2, 64%, 34%, 0.06) 45%, transparent 100%);
 }
 
 .login-leak--hot {
   mix-blend-mode: plus-lighter;
-  background: radial-gradient(ellipse 150px 240px at 100% 3%, hsla(40, 64%, 84%, 0.084), hsla(37, 64%, 80%, 0.02) 55%, transparent 100%);
+  background: radial-gradient(ellipse 150px 240px at 100% 3%, hsla(10, 82%, 68%, 0.13), hsla(6, 76%, 56%, 0.03) 55%, transparent 100%);
 }
 
 .login-leak--wash {
@@ -122,7 +122,7 @@ body {
   bottom: 0;
   width: 110px;
   mix-blend-mode: plus-lighter;
-  background: linear-gradient(to left, hsla(31, 51%, 59%, 0.06), hsla(31, 51%, 59%, 0.016) 45%, transparent);
+  background: linear-gradient(to left, hsla(4, 68%, 46%, 0.09), hsla(4, 64%, 40%, 0.025) 45%, transparent);
   -webkit-mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.65) 30%, rgba(0, 0, 0, 0.25) 65%, transparent);
   mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.65) 30%, rgba(0, 0, 0, 0.25) 65%, transparent);
   pointer-events: none;
@@ -137,13 +137,13 @@ body {
   mix-blend-mode: plus-lighter;
   background: linear-gradient(
     to bottom,
-    hsla(40, 64%, 86%, 0.17),
-    hsla(35, 64%, 72%, 0.11) 25%,
-    hsla(31, 51%, 59%, 0.044) 55%,
-    hsla(31, 51%, 59%, 0.012) 80%,
+    hsla(10, 82%, 72%, 0.22),
+    hsla(6, 76%, 58%, 0.14) 25%,
+    hsla(4, 68%, 44%, 0.06) 55%,
+    hsla(4, 64%, 40%, 0.016) 80%,
     transparent
   );
-  box-shadow: 0 0 18px 3px hsla(31, 51%, 59%, 0.036);
+  box-shadow: 0 0 18px 3px hsla(4, 68%, 46%, 0.05);
   pointer-events: none;
 }
 
