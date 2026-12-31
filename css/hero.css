@@ -91,6 +91,16 @@
 
 /* iOS handles live backdrop-filter cleanly — enable progressive bottom blur on iPhone */
 @media (max-width: 639px) {
+  .hero-scrim {
+    background: linear-gradient(
+      to top,
+      rgba(9, 14, 17, 0.88) 0%,
+      rgba(9, 14, 17, 0.52) 11%,
+      rgba(9, 14, 17, 0.16) 20%,
+      rgba(9, 14, 17, 0) 28%
+    );
+  }
+
   html.ios-device .hero-blur-1,
   html.ios-device .hero-blur-2 {
     display: block;
@@ -98,15 +108,15 @@
   }
 
   html.ios-device .hero-blur-1 {
-    height: 60%;
+    height: 26%;
     -webkit-backdrop-filter: blur(6px) saturate(0.65);
     backdrop-filter: blur(6px) saturate(0.65);
-    -webkit-mask-image: linear-gradient(to top, #000 0%, #000 35%, transparent 100%);
-    mask-image: linear-gradient(to top, #000 0%, #000 35%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to top, #000 0%, #000 25%, transparent 100%);
+    mask-image: linear-gradient(to top, #000 0%, #000 25%, transparent 100%);
   }
 
   html.ios-device .hero-blur-2 {
-    height: 42%;
+    height: 18%;
     -webkit-backdrop-filter: blur(16px) saturate(0.3);
     backdrop-filter: blur(16px) saturate(0.3);
     -webkit-mask-image: linear-gradient(to top, #000 0%, #000 30%, transparent 100%);
