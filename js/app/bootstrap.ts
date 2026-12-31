@@ -481,7 +481,7 @@ function renderUI(photos: Photo[], videos: Video[]): Promise<void> {
 // Stale-while-revalidate: renders instantly from localStorage cache on repeat visits,
 // always fetches fresh data in background to keep the cache warm.
 (async function loadDynamicMedia() {
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://vanpics-cms-api.lorzanofrancisevan.workers.dev';
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? '' : 'https://vanpics-cms-api.lorzanofrancisevan.workers.dev');
 
   function updateViewsStat(total: number) {
     const viewsEl = document.getElementById('stat-views');
@@ -574,60 +574,149 @@ function renderUI(photos: Photo[], videos: Video[]): Promise<void> {
     };
   };
 
-  const syncTimeoutMs = LOADER_CONFIG.syncTimeout ?? 2000;
+  const syncTimeoutMs = renderedFromCache
+    ? (LOADER_CONFIG.syncTimeout ?? 2000)
+    : (LOADER_CONFIG.coldSyncTimeout ?? 8000);
+  const freshMediaPromise = fetchFreshMedia();
   let freshMedia: { photos: Photo[]; videos: Video[] } | null = null;
+  let fetchFailed = false;
 
-  try {
-    const timeoutPromise = new Promise<null>((resolve) =>
-      setTimeout(() => resolve(null), syncTimeoutMs)
-    );
-    freshMedia = await Promise.race([fetchFreshMedia(), timeoutPromise]);
-  } catch (err) {
-    console.warn('Failed to fetch media from Cloudflare R2:', err);
-    freshMedia = null;
-  }
-
-  if (freshMedia) {
-    newPhotos = freshMedia.photos;
-    newVideos = freshMedia.videos;
-
-    // Store fresh data to cache for next visit
+  const persistMedia = (photos: Photo[], videos: Video[]) => {
     try {
-      localStorage.setItem(MEDIA_CACHE_KEY, JSON.stringify({ photos: newPhotos, videos: newVideos }));
+      localStorage.setItem(MEDIA_CACHE_KEY, JSON.stringify({ photos, videos }));
     } catch (e) { /* quota exceeded — not critical */ }
-
-    // Prune orphaned aspect ratio cache entries
     const allSrcs = [
-      ...newPhotos.flatMap((p: Photo) => [p.src, p.thumb, p.lbSrc].filter((s): s is string => Boolean(s))),
-      ...newVideos.flatMap((v: Video) => [v.src, v.thumb].filter((s): s is string => Boolean(s)))
+      ...photos.flatMap((p: Photo) => [p.src, p.thumb, p.lbSrc].filter((s): s is string => Boolean(s))),
+      ...videos.flatMap((v: Video) => [v.src, v.thumb].filter((s): s is string => Boolean(s)))
     ];
     pruneRatioCache(allSrcs);
-  }
+  };
 
-  if (!renderedFromCache) {
-    if (newPhotos.length === 0) {
-      try {
-        const [{ photos: fallbackPhotos }, { videos: fallbackVideos }] = await Promise.all([
-          import('../data/photos.js'),
-          import('../data/videos.js')
-        ]);
-        newPhotos = processPhotos(fallbackPhotos || []);
-        newVideos = processVideos(fallbackVideos || []);
-      } catch (fallbackErr) {
-        console.warn('Static fallback data failed to load:', fallbackErr);
-      }
+  const applyColdMedia = async (photos: Photo[], videos: Video[]) => {
+    if (photos.length > 0) {
+      warmStartupImages(photos).catch(function () {});
     }
-    // ── First ever visit: fire image warm in parallel, render immediately ──
-    if (newPhotos.length > 0) {
-      warmStartupImages(newPhotos).catch(function() {});
-    }
-    const carouselPromise = renderUI(newPhotos, newVideos);
+    const carouselPromise = renderUI(photos, videos);
     _allowCurtainLift = true;
     if (state.carouselPhotos.length === 0) {
       safeLift();
     } else {
       await carouselPromise;
       setTimeout(safeLift, LOADER_CONFIG.carouselReadyDelay);
+    }
+  };
+
+  const showQuietLoading = () => {
+    const masonry = domRefs.masonry;
+    if (!masonry || document.getElementById('media-load-pending')) return;
+    const el = document.createElement('div');
+    el.id = 'media-load-pending';
+    el.textContent = 'loading...';
+    el.style.cssText = 'display:flex;align-items:center;justify-content:center;padding:6rem 1.5rem;font-family:var(--font-mono);font-size:0.75rem;letter-spacing:0.18em;color:rgba(var(--text-rgb),0.4);text-transform:lowercase;';
+    masonry.appendChild(el);
+  };
+
+  const startColdAutoRetry = (inFlight?: Promise<{ photos: Photo[]; videos: Video[] }>) => {
+    const RETRY_DELAYS = [1000, 3000, 8000, 15000];
+    let attempt = 0;
+    let timer: number | null = null;
+    let coldInFlight = false;
+    let coldDone = false;
+
+    const cleanup = () => {
+      if (timer !== null) {
+        window.clearTimeout(timer);
+        timer = null;
+      }
+      window.removeEventListener('online', onWake);
+      document.removeEventListener('visibilitychange', onWake);
+      document.getElementById('media-load-pending')?.remove();
+    };
+
+    const finish = (media: { photos: Photo[]; videos: Video[] }) => {
+      if (coldDone) return;
+      coldDone = true;
+      cleanup();
+      persistMedia(media.photos, media.videos);
+      applyColdMedia(media.photos, media.videos);
+    };
+
+    const scheduleNext = () => {
+      if (coldDone || timer !== null) return;
+      const delay = RETRY_DELAYS[Math.min(attempt, RETRY_DELAYS.length - 1)];
+      attempt++;
+      timer = window.setTimeout(() => {
+        timer = null;
+        runAttempt();
+      }, delay);
+    };
+
+    const runAttempt = (existingPromise?: Promise<{ photos: Photo[]; videos: Video[] }>) => {
+      if (coldDone || coldInFlight) return;
+      coldInFlight = true;
+      const req = existingPromise || fetchFreshMedia();
+      req
+        .then((media) => {
+          coldInFlight = false;
+          finish(media);
+        })
+        .catch((err) => {
+          coldInFlight = false;
+          console.warn('Failed to fetch media from Cloudflare R2:', err);
+          scheduleNext();
+        });
+    };
+
+    const onWake = () => {
+      if (coldDone || coldInFlight || document.hidden) return;
+      if (timer !== null) {
+        window.clearTimeout(timer);
+        timer = null;
+      }
+      runAttempt();
+    };
+
+    showQuietLoading();
+    window.addEventListener('online', onWake);
+    document.addEventListener('visibilitychange', onWake);
+
+    if (inFlight) {
+      runAttempt(inFlight);
+    } else {
+      scheduleNext();
+    }
+  };
+
+  try {
+    const timeoutPromise = new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), syncTimeoutMs)
+    );
+    freshMedia = await Promise.race([freshMediaPromise, timeoutPromise]);
+  } catch (err) {
+    console.warn('Failed to fetch media from Cloudflare R2:', err);
+    freshMedia = null;
+    fetchFailed = true;
+  }
+
+  if (freshMedia) {
+    newPhotos = freshMedia.photos;
+    newVideos = freshMedia.videos;
+    persistMedia(newPhotos, newVideos);
+  }
+
+  if (!renderedFromCache) {
+    if (freshMedia) {
+      await applyColdMedia(newPhotos, newVideos);
+    } else if (fetchFailed) {
+      _allowCurtainLift = true;
+      safeLift();
+      startColdAutoRetry();
+    } else {
+      // Timed out past coldSyncTimeout: lift loader so user isn't trapped,
+      // keep the same request running and retry automatically if it fails.
+      _allowCurtainLift = true;
+      safeLift();
+      startColdAutoRetry(freshMediaPromise);
     }
   } else if (newPhotos.length > 0) {
     // ── Already rendered from cache: compare fresh data against what we rendered ──
@@ -676,15 +765,15 @@ function renderUI(photos: Photo[], videos: Video[]): Promise<void> {
     _allowCurtainLift = true;
     setTimeout(safeLift, LOADER_CONFIG.carouselReadyDelay);
 
-    // If background fetch finishes later in the session, update data & cache without shifting carousel
-    fetchFreshMedia().then(({ photos: latePhotos, videos: lateVideos }) => {
-      try {
-        localStorage.setItem(MEDIA_CACHE_KEY, JSON.stringify({ photos: latePhotos, videos: lateVideos }));
-      } catch (e) {}
-      updateMediaLibrary(latePhotos, lateVideos);
-      updateActivePhotos();
-      updateFooterStats(latePhotos, lateVideos);
-      // NEVER touch or rebuild running carousel here!
-    }).catch(() => {});
+    if (!fetchFailed) {
+      // Keep the same request running and update data & cache without shifting carousel
+      freshMediaPromise.then(({ photos: latePhotos, videos: lateVideos }) => {
+        persistMedia(latePhotos, lateVideos);
+        updateMediaLibrary(latePhotos, lateVideos);
+        updateActivePhotos();
+        updateFooterStats(latePhotos, lateVideos);
+        // NEVER touch or rebuild running carousel here!
+      }).catch(() => {});
+    }
   }
 })();

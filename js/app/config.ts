@@ -29,7 +29,8 @@ export const APP_CONFIG = {
     liftDuration: 750,
     hardFallbackDelay: 10000,
     carouselReadyDelay: 120,
-    syncTimeout: 2000
+    syncTimeout: 2000,
+    coldSyncTimeout: 8000
   },
   routing: {
     galleryRecheckDelay: 300,
