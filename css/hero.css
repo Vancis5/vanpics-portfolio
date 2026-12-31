@@ -1,6 +1,7 @@
 /* HERO */
 #hero {
   position: relative;
+  z-index: 0;
   width: 100vw;
   height: 100svh;
   overflow: hidden;
@@ -196,6 +197,12 @@
   opacity: var(--hero-overlay-opacity, 0);
   will-change: opacity;
   transform: translateZ(0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #hero {
+    will-change: transform;
+  }
 }
 
 @supports (animation-timeline: scroll()) {
@@ -508,22 +515,27 @@ body.hero-revealed #hero-identity p {
   bottom: 1.75rem;
   right: 1.5rem;
   z-index: 5;
-  opacity: 0;
-  transform: translateY(6px);
-  filter: blur(10px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-body.hero-revealed #scroll-hint {
+#scroll-hint-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  opacity: 0;
+  transform: translateY(6px);
+  filter: blur(10px);
+  will-change: opacity, transform, filter;
+}
+
+body.hero-revealed #scroll-hint-inner {
   animation: fadeup-blur 2s cubic-bezier(0.16, 1, 0.3, 1) 0.7s forwards;
 }
 
+body.hero-revealed #scroll-hint.faded-out,
 #scroll-hint.faded-out {
   animation: fadeOutHint 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   pointer-events: none !important;
@@ -544,11 +556,12 @@ body.hero-revealed #scroll-hint {
   @media (prefers-reduced-motion: no-preference) {
     body.hero-revealed #scroll-hint {
       will-change: opacity, transform, filter;
-      animation: fadeup-blur 2s cubic-bezier(0.16, 1, 0.3, 1) 0.7s forwards, scroll-hint-scroll-blur linear both;
-      animation-timeline: auto, scroll(root block);
-      animation-range: normal, 0px 55vh;
+      animation: scroll-hint-scroll-blur linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 55vh;
     }
 
+    body.hero-revealed #scroll-hint.faded-out,
     #scroll-hint.faded-out {
       animation: fadeOutHint 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards, scroll-hint-scroll-blur linear both;
       animation-timeline: auto, scroll(root block);

@@ -376,28 +376,74 @@ if (heroSection) {
 }
 
 let lastHeroScroll = -1;
+let heroParallaxClamped = false;
+let heroParallaxRafId: number | null = null;
 
-// Reading window.innerHeight right after DOM writes forces a synchronous layout, and
-// updateHeroOverlay runs inside the first animation frame, right after the carousel and masonry
-// are built. Read it once while the DOM is still small and only re-read after a real resize.
-let heroViewportH = window.innerHeight;
-const supportsScrollTimeline = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('animation-timeline: scroll()');
+// Cache hero height (100svh) so reads stay off scroll frames and ignore mobile bar collapse.
+let heroViewportH = 0;
+const HERO_PARALLAX_MAX_RATIO = 0.5;
+const HERO_OVERLAY_FADE_RATIO = 0.75;
+const supportsScrollTimeline =
+  typeof CSS !== 'undefined' &&
+  typeof CSS.supports === 'function' &&
+  CSS.supports('(animation-timeline: scroll()) and (animation-range: entry)');
+
+function getHeroHeight(): number {
+  if (!heroViewportH) {
+    heroViewportH = (domRefs.hero && domRefs.hero.offsetHeight) || window.innerHeight;
+  }
+  return heroViewportH;
+}
+
+function resetHeroParallax() {
+  if (domRefs.hero) domRefs.hero.style.transform = '';
+  if (domRefs.heroOverlay) domRefs.heroOverlay.style.opacity = '';
+  const heroIdentity = document.getElementById('hero-identity');
+  if (heroIdentity) {
+    heroIdentity.style.opacity = '';
+    heroIdentity.style.filter = '';
+  }
+  const scrollHint = document.getElementById('scroll-hint');
+  if (scrollHint) scrollHint.style.filter = '';
+  lastHeroScroll = -1;
+  heroParallaxClamped = false;
+}
 
 export function updateHeroOverlay(scrollPos?: number) {
-  if (supportsScrollTimeline) return;
-  const currentScroll = typeof scrollPos === 'number' ? scrollPos : state.heroScrollY;
+  if (prefersReducedMotion()) {
+    resetHeroParallax();
+    return;
+  }
+  const currentScroll = typeof scrollPos === 'number'
+    ? scrollPos
+    : (window.scrollY || document.documentElement.scrollTop || 0);
+  const heroH = getHeroHeight();
+  if (!heroH) return;
+
+  const isOffscreen = currentScroll >= heroH;
+  if (isOffscreen && heroParallaxClamped) return;
   if (currentScroll === lastHeroScroll) return;
+
   lastHeroScroll = currentScroll;
-  const viewportH = heroViewportH || (heroViewportH = window.innerHeight);
-  const fadeRange = viewportH * 0.75;
-  const progress = Math.min(1, Math.max(0, currentScroll / fadeRange));
-  if (domRefs.heroOverlay) {
-    domRefs.heroOverlay.style.setProperty('--hero-overlay-opacity', progress.toFixed(3));
+  heroParallaxClamped = isOffscreen;
+
+  const progress = Math.min(1, Math.max(0, currentScroll / heroH));
+  const parallaxY = heroH * HERO_PARALLAX_MAX_RATIO * progress * progress;
+
+  if (domRefs.hero) {
+    domRefs.hero.style.transform = progress === 0 ? '' : `translate3d(0, ${parallaxY.toFixed(2)}px, 0)`;
   }
 
-  const textFadeRange = viewportH * 0.55;
+  if (supportsScrollTimeline) return;
+
+  if (domRefs.heroOverlay) {
+    const fadeProgress = Math.min(1, Math.max(0, currentScroll / (heroH * HERO_OVERLAY_FADE_RATIO)));
+    domRefs.heroOverlay.style.opacity = fadeProgress.toFixed(3);
+  }
+
+  const textFadeRange = heroH * 0.55;
   const textProgress = Math.min(1, Math.max(0, currentScroll / textFadeRange));
-  const blurValue = prefersReducedMotion() ? '' : `blur(${(textProgress * 8).toFixed(2)}px)`;
+  const blurValue = `blur(${(textProgress * 8).toFixed(2)}px)`;
 
   const heroIdentity = document.getElementById('hero-identity');
   if (heroIdentity) {
@@ -411,9 +457,21 @@ export function updateHeroOverlay(scrollPos?: number) {
   }
 }
 
+const scheduleParallaxUpdate = () => {
+  if (heroParallaxRafId !== null) return;
+  heroParallaxRafId = requestAnimationFrame(() => {
+    heroParallaxRafId = null;
+    updateHeroOverlay();
+  });
+};
+window.addEventListener('scroll', scheduleParallaxUpdate, { passive: true });
+updateHeroOverlay();
+
 let heroResizeTimer: any;
 window.addEventListener('resize', function () {
   heroViewportH = 0; // invalidate now, re-read lazily on the next overlay update
+  lastHeroScroll = -1;
+  heroParallaxClamped = false;
   clearTimeout(heroResizeTimer);
   heroResizeTimer = setTimeout(updateHeroOverlay, 150);
 }, { passive: true });
@@ -639,7 +697,11 @@ window.addEventListener('lightbox-closed', () => {
 
 if (typeof window !== 'undefined' && window.matchMedia) {
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const updateMotion = () => { CRUISE_SPEED = computeCruiseSpeed(); };
+  const updateMotion = () => {
+    CRUISE_SPEED = computeCruiseSpeed();
+    if (prefersReducedMotion()) resetHeroParallax();
+    else updateHeroOverlay();
+  };
   if (motionQuery.addEventListener) {
     motionQuery.addEventListener('change', updateMotion);
   } else if ('addListener' in motionQuery) {
