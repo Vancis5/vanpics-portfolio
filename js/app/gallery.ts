@@ -11,6 +11,7 @@ let galleryLastScrollY = window.pageYOffset || document.documentElement.scrollTo
 let gallerySuppressScrollRevealUntil = 0;
 let galleryRevealRepairTimer: any = null;
 let galleryTabSwitchSettleTimer: any = null;
+let galleryEnterTimer = 0;
 const GALLERY_REVEAL_CLEANUP_MS = 850;
 const GALLERY_TAB_SWITCH_SETTLE_MS = 920;
 
@@ -180,6 +181,14 @@ function revealImageOnLoad(img: HTMLImageElement) {
 }
 
 let GALLERY_CATEGORIES = ['all', 'figures', 'motion'];
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function getSwipeSwitchThreshold(): number {
+  return Math.min(110, Math.max(72, Math.round(window.innerWidth * 0.22)));
+}
 let GALLERY_SCROLL_MEMORY_KEY = 'van_gallery_scroll_v2';
 let galleryScrollPositions: Record<string, number | null> = { all: null, figures: null, motion: null };
 let galleryPanelsBuilt = false;
@@ -277,12 +286,20 @@ function getGalleryStickyStartScrollY() {
 
   let headerStyles = window.getComputedStyle(header);
   let stickyTop = parseFloat(headerStyles.top) || 0;
-  let sectionDocTop = Math.round(section.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0));
+  let sectionDocTop = section.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0);
 
-  return Math.max(0, Math.round(sectionDocTop - stickyTop));
+  return Math.max(0, Math.ceil(sectionDocTop - stickyTop));
 }
 
 function isGalleryHeaderStuck() {
+  let header = document.querySelector('#gallery-header') as HTMLElement;
+  if (header) {
+    let stickyTop = parseFloat(window.getComputedStyle(header).top) || 0;
+    let scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+    if (scrollY > 0 && header.getBoundingClientRect().top <= stickyTop + 0.5) {
+      return true;
+    }
+  }
   let scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
   return scrollY >= getGalleryStickyStartScrollY();
 }
@@ -294,8 +311,9 @@ function getMaxPageScroll() {
 function restoreWindowScroll(scrollY: number) {
   let clampedScroll = Math.max(0, Math.min(scrollY, getMaxPageScroll()));
   const lenis = (window as any).lenis;
+  if (lenis && typeof lenis.resize === 'function') lenis.resize();
   if (lenis) lenis.scrollTo(clampedScroll, { immediate: true });
-  else window.scrollTo({ top: clampedScroll, behavior: 'auto' });
+  else window.scrollTo({ top: clampedScroll, behavior: 'instant' as ScrollBehavior });
   return clampedScroll;
 }
 
@@ -424,12 +442,17 @@ function setActiveGalleryPanel(category: string, options?: any) {
   updateGalleryNav(category);
 
   if (activePanel) {
+    if (galleryEnterTimer) {
+      window.clearTimeout(galleryEnterTimer);
+      galleryEnterTimer = 0;
+    }
     if (options.animate) {
       activePanel.style.setProperty('--masonry-x', (options.direction || 1) > 0 ? '-36px' : '36px');
       activePanel.classList.remove('is-entering');
       void activePanel.offsetWidth;
       activePanel.classList.add('is-entering');
-      setTimeout(function () {
+      galleryEnterTimer = window.setTimeout(function () {
+        galleryEnterTimer = 0;
         activePanel.classList.remove('is-entering');
         activePanel.style.removeProperty('--masonry-x');
       }, 820);
@@ -492,12 +515,15 @@ export function rebuildGallery(newCategory: string, options?: any) {
     galleryScrollSaveTimer = null;
   }
   let activePanel = setActiveGalleryPanel(newCategory, { animate: options.animate, direction: tabDirection });
-  restoreWindowScroll(targetScrollY);
-  galleryLastScrollY = targetScrollY;
+  let appliedScrollY = restoreWindowScroll(targetScrollY);
+  galleryLastScrollY = appliedScrollY;
   galleryHeaderWasStuck = isGalleryHeaderStuck();
 
   requestAnimationFrame(function () {
-    restoreWindowScroll(targetScrollY);
+    const liveScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+    if (Math.abs(liveScrollY - appliedScrollY) > 1) {
+      restoreWindowScroll(appliedScrollY);
+    }
     settleGalleryTabSwitch(activePanel);
     refreshGalleryScrollMetrics();
     setTimeout(function () {
@@ -728,7 +754,7 @@ function markMasonrySwipeHappened() {
   masonrySwipeResetTimer = setTimeout(function () {
     masonrySwipeHappened = false;
     masonrySwipeResetTimer = null;
-  }, 300);
+  }, 400);
 }
 
 function navigateSubnav(step: 1 | -1) {
@@ -737,7 +763,8 @@ function navigateSubnav(step: 1 | -1) {
   let curIndex = GALLERY_CATEGORIES.indexOf(current);
   if (curIndex === -1) curIndex = 0;
 
-  const nextIndex = (curIndex + step + GALLERY_CATEGORIES.length) % GALLERY_CATEGORIES.length;
+  const nextIndex = curIndex + step;
+  if (nextIndex < 0 || nextIndex >= GALLERY_CATEGORIES.length) return;
   const nextCategory = GALLERY_CATEGORIES[nextIndex];
   if (nextCategory === current) return;
 
@@ -768,15 +795,139 @@ function isLightboxActiveOrTransitioning(): boolean {
 
 let masonryTouchStartX = 0;
 let masonryTouchStartY = 0;
-let masonryTouchStartTime = 0;
 let masonryTouchActive = false;
 let masonryIsScrolling = false;
 let masonryIsHorizontalSwipe = false;
 
 let masonryPointerStartX = 0;
 let masonryPointerStartY = 0;
-let masonryPointerStartTime = 0;
 let masonryPointerActive = false;
+
+let dragDiffX = 0;
+let dragRafId = 0;
+let dragPanel: HTMLElement | null = null;
+let dragSnapBackTimer = 0;
+
+function clearPanelSnapBack(panel: HTMLElement | null) {
+  if (dragSnapBackTimer) {
+    window.clearTimeout(dragSnapBackTimer);
+    dragSnapBackTimer = 0;
+  }
+  if (galleryEnterTimer) {
+    window.clearTimeout(galleryEnterTimer);
+    galleryEnterTimer = 0;
+  }
+  if (!panel) return;
+  panel.classList.remove('is-dragging', 'is-snapping-back', 'is-entering');
+  panel.style.removeProperty('--masonry-x');
+  panel.style.removeProperty('transform');
+  panel.style.removeProperty('filter');
+}
+
+function beginHorizontalDrag() {
+  const panel = getActiveGalleryPanel();
+  clearPanelSnapBack(panel);
+  dragPanel = panel;
+
+  if (dragPanel && !prefersReducedMotion()) {
+    dragPanel.classList.add('is-dragging');
+  }
+}
+
+function applyDragFrame() {
+  dragRafId = 0;
+  if (!masonryIsHorizontalSwipe || !dragPanel || prefersReducedMotion()) return;
+
+  const threshold = getSwipeSwitchThreshold();
+  const curIndex = getCategoryIndex(state.currentCategory);
+  const step: 1 | -1 = dragDiffX < 0 ? 1 : -1;
+  const targetIndex = curIndex + step;
+  const isEdge = targetIndex < 0 || targetIndex >= GALLERY_CATEGORIES.length;
+  const absX = Math.abs(dragDiffX);
+
+  const panelX = isEdge
+    ? Math.sign(dragDiffX) * Math.min(40, (absX * 0.28) / (1 + absX / 140))
+    : (absX <= threshold ? dragDiffX : Math.sign(dragDiffX) * (threshold + (absX - threshold) * 0.35));
+  const pullProgress = isEdge
+    ? Math.min(1, absX / (threshold * 1.3))
+    : Math.min(1, absX / threshold);
+  const contrast = 1 + pullProgress * (isEdge ? 0.14 : 0.10);
+  const brightness = 1 - pullProgress * (isEdge ? 0.26 : 0.22);
+  const saturate = 1 - pullProgress * (isEdge ? 0.55 : 0.45);
+  dragPanel.style.transform = `translate3d(${panelX.toFixed(2)}px, 0, 0)`;
+  dragPanel.style.filter = `contrast(${contrast.toFixed(3)}) brightness(${brightness.toFixed(3)}) saturate(${saturate.toFixed(3)})`;
+}
+
+function scheduleDragFrame(diffX: number) {
+  dragDiffX = diffX;
+  if (!dragRafId) {
+    dragRafId = requestAnimationFrame(applyDragFrame);
+  }
+}
+
+function snapPanelBack(panel: HTMLElement | null) {
+  if (!panel) return;
+  if (prefersReducedMotion()) {
+    clearPanelSnapBack(panel);
+    return;
+  }
+
+  panel.classList.remove('is-dragging');
+  panel.classList.add('is-snapping-back');
+  panel.style.transform = 'translate3d(0, 0, 0)';
+  panel.style.filter = 'contrast(1) brightness(1) saturate(1)';
+
+  const onEnd = function (e: TransitionEvent) {
+    if (e.target !== panel || e.propertyName !== 'transform') return;
+    panel.removeEventListener('transitionend', onEnd);
+    clearPanelSnapBack(panel);
+  };
+  panel.addEventListener('transitionend', onEnd);
+
+  if (dragSnapBackTimer) window.clearTimeout(dragSnapBackTimer);
+  dragSnapBackTimer = window.setTimeout(function () {
+    panel.removeEventListener('transitionend', onEnd);
+    clearPanelSnapBack(panel);
+  }, 360);
+
+  if (typeof panel.getAnimations === 'function' && panel.getAnimations().length === 0) {
+    panel.removeEventListener('transitionend', onEnd);
+    clearPanelSnapBack(panel);
+  }
+}
+
+function finishHorizontalDrag(cancelled: boolean) {
+  if (dragRafId) {
+    cancelAnimationFrame(dragRafId);
+    dragRafId = 0;
+  }
+
+  const wasHorizontal = masonryIsHorizontalSwipe;
+  const panel = dragPanel;
+  const finalDiffX = dragDiffX;
+
+  masonryIsHorizontalSwipe = false;
+  masonryIsScrolling = false;
+  dragDiffX = 0;
+  dragPanel = null;
+
+  if (!wasHorizontal) return;
+
+  markMasonrySwipeHappened();
+
+  const threshold = getSwipeSwitchThreshold();
+  const curIndex = getCategoryIndex(state.currentCategory);
+  const step: 1 | -1 = finalDiffX < 0 ? 1 : -1;
+  const targetIndex = curIndex + step;
+  const isEdge = targetIndex < 0 || targetIndex >= GALLERY_CATEGORIES.length;
+
+  if (!cancelled && !isEdge && Math.abs(finalDiffX) >= threshold) {
+    clearPanelSnapBack(panel);
+    navigateSubnav(step);
+  } else {
+    snapPanelBack(panel);
+  }
+}
 
 // Delegated event listeners for gallery cards and swipe navigation
 const masonry = domRefs.masonry;
@@ -799,11 +950,12 @@ if (galleryArea) {
       const touch = e.touches[0];
       masonryTouchStartX = touch.clientX;
       masonryTouchStartY = touch.clientY;
-      masonryTouchStartTime = performance.now();
       masonryTouchActive = true;
       masonryIsScrolling = false;
       masonryIsHorizontalSwipe = false;
+      dragDiffX = 0;
     } else {
+      finishHorizontalDrag(true);
       masonryTouchActive = false;
     }
 
@@ -820,6 +972,7 @@ if (galleryArea) {
   galleryArea.addEventListener('touchmove', function (e: TouchEvent) {
     if (!masonryTouchActive || e.touches.length !== 1 || !isMobileOrTablet()) return;
     if (isLightboxActiveOrTransitioning()) {
+      finishHorizontalDrag(true);
       masonryTouchActive = false;
       return;
     }
@@ -831,49 +984,37 @@ if (galleryArea) {
     const absY = Math.abs(diffY);
 
     if (!masonryIsScrolling && !masonryIsHorizontalSwipe) {
-      if (absX > 8 || absY > 8) {
-        if (absY >= absX) {
-          masonryIsScrolling = true;
-        } else {
+      if (absX > 10 || absY > 10) {
+        if (absX > absY * 1.25) {
           masonryIsHorizontalSwipe = true;
+          beginHorizontalDrag();
+        } else {
+          masonryIsScrolling = true;
         }
       }
     }
-  }, { passive: true });
 
-  galleryArea.addEventListener('touchend', function (e: TouchEvent) {
+    if (masonryIsHorizontalSwipe) {
+      if (e.cancelable) e.preventDefault();
+      scheduleDragFrame(diffX);
+    }
+  }, { passive: false });
+
+  galleryArea.addEventListener('touchend', function () {
     if (!masonryTouchActive) return;
     masonryTouchActive = false;
 
-    if (masonryIsScrolling || !isMobileOrTablet()) return;
-    if (isLightboxActiveOrTransitioning()) return;
-    if (!e.changedTouches || e.changedTouches.length === 0) return;
-
-    const endTarget = e.target as HTMLElement | null;
-    if (!endTarget || !endTarget.closest('#masonry, #gallery-section') || endTarget.closest('#lightbox, #gallery-header')) return;
-
-    const touch = e.changedTouches[0];
-    const diffX = touch.clientX - masonryTouchStartX;
-    const diffY = touch.clientY - masonryTouchStartY;
-    const absX = Math.abs(diffX);
-    const absY = Math.abs(diffY);
-    const elapsed = performance.now() - masonryTouchStartTime;
-
-    const minDistance = elapsed < 250 ? 30 : 40;
-    if (absX >= minDistance && absX > absY * 1.5 && elapsed < 1000) {
-      markMasonrySwipeHappened();
-      if (diffX < 0) {
-        navigateSubnav(1);
-      } else {
-        navigateSubnav(-1);
-      }
+    if (masonryIsScrolling || !isMobileOrTablet() || isLightboxActiveOrTransitioning()) {
+      finishHorizontalDrag(true);
+      return;
     }
+
+    finishHorizontalDrag(false);
   }, { passive: true });
 
   galleryArea.addEventListener('touchcancel', function () {
     masonryTouchActive = false;
-    masonryIsScrolling = false;
-    masonryIsHorizontalSwipe = false;
+    finishHorizontalDrag(true);
   }, { passive: true });
 
   galleryArea.addEventListener('pointerdown', function (e: PointerEvent) {
@@ -887,39 +1028,56 @@ if (galleryArea) {
 
     masonryPointerStartX = e.clientX;
     masonryPointerStartY = e.clientY;
-    masonryPointerStartTime = performance.now();
     masonryPointerActive = true;
+    masonryIsScrolling = false;
+    masonryIsHorizontalSwipe = false;
+    dragDiffX = 0;
   });
 
-  galleryArea.addEventListener('pointerup', function (e: PointerEvent) {
+  galleryArea.addEventListener('pointermove', function (e: PointerEvent) {
     if (e.pointerType === 'touch' || !masonryPointerActive) return;
-    masonryPointerActive = false;
-    if (!isMobileOrTablet()) return;
-    if (isLightboxActiveOrTransitioning()) return;
-
-    const endTarget = e.target as HTMLElement | null;
-    if (!endTarget || !endTarget.closest('#masonry, #gallery-section') || endTarget.closest('#lightbox, #gallery-header')) return;
+    if (!isMobileOrTablet() || isLightboxActiveOrTransitioning()) {
+      finishHorizontalDrag(true);
+      masonryPointerActive = false;
+      return;
+    }
 
     const diffX = e.clientX - masonryPointerStartX;
     const diffY = e.clientY - masonryPointerStartY;
     const absX = Math.abs(diffX);
     const absY = Math.abs(diffY);
-    const elapsed = performance.now() - masonryPointerStartTime;
 
-    const minDistance = elapsed < 250 ? 30 : 40;
-    if (absX >= minDistance && absX > absY * 1.5 && elapsed < 1000) {
-      markMasonrySwipeHappened();
-      if (diffX < 0) {
-        navigateSubnav(1);
-      } else {
-        navigateSubnav(-1);
+    if (!masonryIsScrolling && !masonryIsHorizontalSwipe) {
+      if (absX > 10 || absY > 10) {
+        if (absX > absY * 1.25) {
+          masonryIsHorizontalSwipe = true;
+          beginHorizontalDrag();
+        } else {
+          masonryIsScrolling = true;
+        }
       }
     }
+
+    if (masonryIsHorizontalSwipe) {
+      scheduleDragFrame(diffX);
+    }
+  });
+
+  galleryArea.addEventListener('pointerup', function (e: PointerEvent) {
+    if (e.pointerType === 'touch' || !masonryPointerActive) return;
+    masonryPointerActive = false;
+    if (masonryIsScrolling || !isMobileOrTablet() || isLightboxActiveOrTransitioning()) {
+      finishHorizontalDrag(true);
+      return;
+    }
+
+    finishHorizontalDrag(false);
   });
 
   masonry.addEventListener('pointercancel', function (e: PointerEvent) {
     if (e.pointerType !== 'touch') {
       masonryPointerActive = false;
+      finishHorizontalDrag(true);
     }
   });
 }
@@ -963,7 +1121,8 @@ if (masonry) {
 
   masonry.addEventListener('click', function (e) {
     if (domRefs.lightbox && domRefs.lightbox.classList.contains('open') && !state.isLightboxClosing && !state.isLightboxDismissing) return;
-    if (masonrySwipeHappened) {
+    if (masonryIsHorizontalSwipe || masonrySwipeHappened) {
+      e.preventDefault();
       masonrySwipeHappened = false;
       return;
     }

@@ -1,11 +1,21 @@
 /* GALLERY */
 #gallery-section {
   position: relative;
+  z-index: 1;
   padding: 0 1.25rem 6rem;
   max-width: 1400px;
   margin: 0 auto;
   min-height: 100vh;
   /* Ensure stickiness even on short categories */
+}
+
+#gallery-section::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  background: var(--bg);
+  z-index: -1;
+  pointer-events: none;
 }
 
 @media (min-width: 640px) {
@@ -194,6 +204,17 @@ body.gallery-header-divider #gallery-header::after {
 
 .masonry-panel.is-active {
   display: block;
+}
+
+.masonry-panel.is-dragging {
+  will-change: transform, filter;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .masonry-panel.is-snapping-back {
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), filter 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, filter;
+  }
 }
 
 .masonry-year-grid {
