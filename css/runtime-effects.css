@@ -393,3 +393,38 @@ html.easter-egg-bw.easter-egg-invert {
   filter: grayscale(100%) invert(100%);
 }
 
+/* Specular edge highlight (mouse-only, enabled via html.specular-edges) */
+html.specular-edges .carousel-item::after,
+html.specular-edges .photo-card::after {
+  border: 0 solid transparent;
+  padding: 1px;
+  transition: none;
+}
+
+html.specular-edges .carousel-item.specular-active::after,
+html.specular-edges .photo-card.specular-active::after {
+  background: radial-gradient(
+    200px circle at var(--rim-x) var(--rim-y),
+    rgba(var(--text-ivory-rgb), 0.45) 0%,
+    rgba(var(--text-ivory-rgb), 0.22) 32%,
+    rgba(var(--text-ivory-rgb), 0.06) 66%,
+    transparent 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+html.specular-edges .carousel-item:focus-visible::after {
+  border: 1px solid rgba(var(--text-rgb), 0.6);
+  padding: 0;
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+}
+

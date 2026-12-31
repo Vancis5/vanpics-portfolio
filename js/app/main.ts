@@ -14,6 +14,7 @@ import './lightbox-swipe.js';
 import './gallery.js';
 import './hero-carousel.js';
 import './cursor.js';
+import './specular-edges.js';
 import './filmstrip.js';
 import './easter-eggs.js';
 import { updateStickyHeaderSurface } from './sticky-header.js';

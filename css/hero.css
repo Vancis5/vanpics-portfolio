@@ -180,10 +180,6 @@
   }
 
   @media (hover: hover) {
-    #hero.hero-in-noclick .carousel-item:hover::after {
-      border-color: transparent;
-    }
-
     #hero.hero-in-noclick .carousel-item:hover img {
       opacity: 0.85;
       transform: none;
@@ -355,10 +351,6 @@
 }
 
 @media (hover: hover) {
-  .carousel-item:hover::after {
-    border-color: rgba(var(--text-rgb), 0.18);
-  }
-
   .carousel-item:hover img {
     opacity: 1;
     transform: scale(1.03);
