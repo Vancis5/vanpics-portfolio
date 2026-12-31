@@ -38,7 +38,6 @@
   padding-right: calc(50vw - 50%);
 
   background: #0d0c0c;
-  border-bottom: 1px solid var(--border);
   padding-top: calc(1.5rem + var(--safe-top, 0px));
   padding-bottom: 1.5rem;
   margin-bottom: 0rem;
@@ -49,6 +48,33 @@
 
   opacity: 0;
   animation: fadeup 0.8s ease 0.2s forwards;
+}
+
+#gallery-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
+}
+
+body.gallery-header-divider #gallery-header::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #gallery-header::after {
+    transform: none;
+    transition: opacity 0.15s ease;
+  }
 }
 
 /* Enable beautiful 20px blur for iOS/iPhones and Desktop devices */
@@ -333,10 +359,6 @@
 }
 
 @media (hover: hover) {
-  .photo-card:hover::after {
-    border-color: rgba(var(--text-rgb), 0.18);
-  }
-
   .photo-card:hover img {
     opacity: 1;
     transform: scale(1.03);
