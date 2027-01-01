@@ -91,6 +91,14 @@ let rowState = ROW_CONFIG.map(function (c) {
 });
 let easeFrame = 0;
 
+// Live transform state exposed to specular-edges.ts so it tracks hero tiles without getBoundingClientRect().
+const heroRowTransforms = [0, 0, 0];
+let heroParallaxY = 0;
+
+export function getHeroTransformState(): { rowX: readonly number[]; parallaxY: number } {
+  return { rowX: heroRowTransforms, parallaxY: heroParallaxY };
+}
+
 // Drag states
 let isDragging = false;
 let isPendingDrag = false;
@@ -259,6 +267,7 @@ export function buildCarousel(isRebuild = false): Promise<void> {
         }
       });
       activeRows.forEach(function (r) { r.style.opacity = '1'; }); // already visible, belt-and-suspenders
+      window.dispatchEvent(new Event('hero-carousel-layout'));
       carouselReadyCallback();
       startLoopsIfReady();
       resolve();
@@ -317,7 +326,9 @@ export function tick(timestamp: number) {
     rowState.forEach(function (rowSt, ri) {
       if (ri >= rows.length) return;
       if (isDragging && dragRowIndex === ri) {
-        rows[ri].style.transform = 'translate3d(' + (rowSt.offset + px[ri]) + 'px, 0, 0)';
+        const dragX = rowSt.offset + px[ri];
+        heroRowTransforms[ri] = dragX;
+        rows[ri].style.transform = 'translate3d(' + dragX + 'px, 0, 0)';
         return;
       }
 
@@ -340,6 +351,7 @@ export function tick(timestamp: number) {
         while (rowSt.offset > 0) rowSt.offset -= rowSt.setWidth;
       }
       const finalX = Math.round((rowSt.offset + px[ri]) * 100) / 100;
+      heroRowTransforms[ri] = finalX;
       rows[ri].style.transform = 'translate3d(' + finalX + 'px, 0, 0)';
     });
 
@@ -396,6 +408,7 @@ function getHeroHeight(): number {
 }
 
 function resetHeroParallax() {
+  heroParallaxY = 0;
   if (domRefs.hero) domRefs.hero.style.transform = '';
   if (domRefs.heroOverlay) domRefs.heroOverlay.style.opacity = '';
   const heroIdentity = document.getElementById('hero-identity');
@@ -439,6 +452,7 @@ export function updateHeroOverlay(scrollPos?: number) {
 
   const progress = Math.min(1, Math.max(0, currentScroll / heroH));
   const parallaxY = heroH * HERO_PARALLAX_MAX_RATIO * progress * progress;
+  heroParallaxY = progress === 0 ? 0 : Number(parallaxY.toFixed(2));
 
   if (domRefs.hero) {
     domRefs.hero.style.transform = progress === 0 ? '' : `translate3d(0, ${parallaxY.toFixed(2)}px, 0)`;
@@ -559,6 +573,7 @@ function onTouchMove(e: TouchEvent) {
       : [state.heroScrollY * 0.18, -state.heroScrollY * 0.12, state.heroScrollY * 0.22];
     let rows = domRefs.heroRows;
     if (ri < rows.length) {
+      heroRowTransforms[ri] = rawOffset + px[ri];
       rows[ri].style.transform = 'translate3d(' + (rawOffset + px[ri]) + 'px, 0, 0)';
     }
 
@@ -640,6 +655,7 @@ export function recalculateCarouselLayout() {
       st.setWidth = 0;
     }
   });
+  window.dispatchEvent(new Event('hero-carousel-layout'));
 }
 
 // Bind row drag events once on load

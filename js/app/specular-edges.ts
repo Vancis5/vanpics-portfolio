@@ -1,5 +1,6 @@
 import { domRefs } from './dom.js';
 import { state } from './state.js';
+import { getHeroTransformState } from './hero-carousel.js';
 
 const MEDIA_QUERY = '(any-hover: hover) and (any-pointer: fine)';
 const ACTIVE_CLASS = 'specular-active';
@@ -13,6 +14,46 @@ interface Hit {
   y: string;
 }
 
+interface HeroItemBox {
+  el: HTMLElement;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+interface HeroRowCache {
+  baseLeft: number;
+  top: number;
+  height: number;
+  items: HeroItemBox[];
+}
+
+interface HeroCache {
+  docLeft: number;
+  docTop: number;
+  width: number;
+  height: number;
+  rows: HeroRowCache[];
+}
+
+interface MasonryCardBox {
+  el: HTMLElement;
+  docLeft: number;
+  docTop: number;
+  width: number;
+  height: number;
+}
+
+interface MasonryCache {
+  panel: HTMLElement;
+  docLeft: number;
+  docTop: number;
+  width: number;
+  height: number;
+  cards: MasonryCardBox[];
+}
+
 const mq = window.matchMedia(MEDIA_QUERY);
 const activeTiles = new Map<HTMLElement, { x: string; y: string }>();
 
@@ -22,16 +63,22 @@ let pointerX = 0;
 let pointerY = 0;
 let rafId: number | null = null;
 
+let heroCache: HeroCache | null = null;
+let heroCacheDirty = true;
+let masonryCache: MasonryCache | null = null;
+let masonryCacheDirty = true;
+let masonryResizeObserver: ResizeObserver | null = null;
+
 function isLightboxOpen(): boolean {
   return document.body.classList.contains('lightbox-open');
 }
 
-function isNearRect(cx: number, cy: number, rect: DOMRect): boolean {
+function isNearBox(cx: number, cy: number, left: number, top: number, right: number, bottom: number): boolean {
   return (
-    cx + RADIUS >= rect.left &&
-    cx - RADIUS <= rect.right &&
-    cy + RADIUS >= rect.top &&
-    cy - RADIUS <= rect.bottom
+    cx + RADIUS >= left &&
+    cx - RADIUS <= right &&
+    cy + RADIUS >= top &&
+    cy - RADIUS <= bottom
   );
 }
 
@@ -51,13 +98,109 @@ function clearAll(resetPointer = true) {
   activeTiles.clear();
 }
 
-function measureTile(el: HTMLElement, cx: number, cy: number, vw: number, vh: number, hits: Hit[]) {
-  const rect = el.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) return;
-  if (rect.right < 0 || rect.left > vw || rect.bottom < 0 || rect.top > vh) return;
+function invalidateHeroCache() {
+  heroCacheDirty = true;
+}
 
-  const clampedX = Math.max(rect.left, Math.min(cx, rect.right));
-  const clampedY = Math.max(rect.top, Math.min(cy, rect.bottom));
+function invalidateMasonryCache() {
+  masonryCacheDirty = true;
+}
+
+function rebuildHeroCache(): HeroCache | null {
+  const hero = domRefs.hero;
+  if (!hero) return null;
+  const { parallaxY, rowX } = getHeroTransformState();
+  const scrollX = window.scrollX || document.documentElement.scrollLeft || 0;
+  const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  const heroRect = hero.getBoundingClientRect();
+  if (heroRect.width === 0 || heroRect.height === 0) return null;
+
+  const docLeft = heroRect.left + scrollX;
+  const docTop = heroRect.top + scrollY - parallaxY;
+  const rows: HeroRowCache[] = [];
+
+  domRefs.heroRows.forEach((row, ri) => {
+    if (!row) return;
+    const rowRect = row.getBoundingClientRect();
+    const tx = rowX[ri] || 0;
+    const baseLeft = (rowRect.left + scrollX - tx) - docLeft;
+    const rowTop = (rowRect.top + scrollY - parallaxY) - docTop;
+    const items: HeroItemBox[] = [];
+    for (let i = 0; i < row.children.length; i++) {
+      const el = row.children[i] as HTMLElement;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      if (w === 0 || h === 0) continue;
+      items.push({ el, left: el.offsetLeft, top: el.offsetTop, width: w, height: h });
+    }
+    rows.push({ baseLeft, top: rowTop, height: rowRect.height, items });
+  });
+
+  if (rows.every((r) => r.items.length === 0)) return null;
+
+  heroCache = { docLeft, docTop, width: heroRect.width, height: heroRect.height, rows };
+  heroCacheDirty = false;
+  return heroCache;
+}
+
+function rebuildMasonryCache(): MasonryCache | null {
+  const masonry = domRefs.masonry;
+  if (!masonry) return null;
+  const activePanel = masonry.querySelector<HTMLElement>('.masonry-panel.is-active');
+  if (!activePanel) return null;
+
+  const scrollX = window.scrollX || document.documentElement.scrollLeft || 0;
+  const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  const mRect = masonry.getBoundingClientRect();
+  if (mRect.width === 0 || mRect.height === 0) return null;
+
+  const cards: MasonryCardBox[] = [];
+  const cardEls = activePanel.querySelectorAll<HTMLElement>('.photo-card');
+  for (let i = 0; i < cardEls.length; i++) {
+    const el = cardEls[i];
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    cards.push({
+      el,
+      docLeft: r.left + scrollX,
+      docTop: r.top + scrollY,
+      width: r.width,
+      height: r.height
+    });
+  }
+
+  if (cards.length === 0) return null;
+
+  masonryCache = {
+    panel: activePanel,
+    docLeft: mRect.left + scrollX,
+    docTop: mRect.top + scrollY,
+    width: mRect.width,
+    height: mRect.height,
+    cards
+  };
+  masonryCacheDirty = false;
+  return masonryCache;
+}
+
+function testBox(
+  el: HTMLElement,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  cx: number,
+  cy: number,
+  vw: number,
+  vh: number,
+  hits: Hit[]
+) {
+  const right = left + width;
+  const bottom = top + height;
+  if (right < 0 || left > vw || bottom < 0 || top > vh) return;
+
+  const clampedX = Math.max(left, Math.min(cx, right));
+  const clampedY = Math.max(top, Math.min(cy, bottom));
   const dx = cx - clampedX;
   const dy = cy - clampedY;
   const distSq = dx * dx + dy * dy;
@@ -65,14 +208,14 @@ function measureTile(el: HTMLElement, cx: number, cy: number, vw: number, vh: nu
 
   // Skip large tiles when the cursor is strictly inside and farther than RADIUS from every edge.
   if (distSq === 0) {
-    const edgeDist = Math.min(cx - rect.left, rect.right - cx, cy - rect.top, rect.bottom - cy);
+    const edgeDist = Math.min(cx - left, right - cx, cy - top, bottom - cy);
     if (edgeDist > RADIUS) return;
   }
 
   hits.push({
     el,
-    x: `${(cx - rect.left).toFixed(1)}px`,
-    y: `${(cy - rect.top).toFixed(1)}px`
+    x: `${(cx - left).toFixed(1)}px`,
+    y: `${(cy - top).toFixed(1)}px`
   });
 }
 
@@ -87,40 +230,59 @@ function update() {
   const cy = pointerY;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const scrollX = window.scrollX || document.documentElement.scrollLeft || 0;
+  const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
   const hits: Hit[] = [];
   let keepLooping = false;
 
-  // Read pass: collect visible tiles within RADIUS of the cursor before any DOM writes.
-  const hero = domRefs.hero;
-  if (hero && state.heroVisible && state.pageVisible) {
-    if (isNearRect(cx, cy, hero.getBoundingClientRect())) {
-      keepLooping = true;
-      for (const row of domRefs.heroRows) {
-        if (!row || !isNearRect(cx, cy, row.getBoundingClientRect())) continue;
-        for (const item of Array.from(row.children)) {
-          measureTile(item as HTMLElement, cx, cy, vw, vh, hits);
+  // Hero pass: track tile positions from cached geometry + live carousel row transforms.
+  if (domRefs.hero && state.heroVisible && state.pageVisible) {
+    const cache = heroCacheDirty || !heroCache ? rebuildHeroCache() : heroCache;
+    if (cache) {
+      const { parallaxY, rowX } = getHeroTransformState();
+      const heroLeft = cache.docLeft - scrollX;
+      const heroTop = cache.docTop - scrollY + parallaxY;
+      if (isNearBox(cx, cy, heroLeft, heroTop, heroLeft + cache.width, heroTop + cache.height)) {
+        keepLooping = true;
+        const maxLeft = cx + RADIUS;
+        const minRight = cx - RADIUS;
+        for (let ri = 0; ri < cache.rows.length; ri++) {
+          const row = cache.rows[ri];
+          const rowTop = heroTop + row.top;
+          if (cy + RADIUS < rowTop || cy - RADIUS > rowTop + row.height) continue;
+          const rowOriginX = heroLeft + row.baseLeft + (rowX[ri] || 0);
+          const items = row.items;
+          for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            const itemLeft = rowOriginX + item.left;
+            if (itemLeft > maxLeft) break; // sorted left-to-right
+            if (itemLeft + item.width < minRight) continue;
+            testBox(item.el, itemLeft, rowTop + item.top, item.width, item.height, cx, cy, vw, vh, hits);
+          }
         }
       }
     }
   }
 
+  // Masonry pass: only runs on pointermove/scroll (never loops when cursor rests on masonry).
   const masonry = domRefs.masonry;
-  if (masonry && isNearRect(cx, cy, masonry.getBoundingClientRect())) {
-    const activePanel = masonry.querySelector<HTMLElement>('.masonry-panel.is-active');
-    if (activePanel) {
-      for (const yearEl of Array.from(activePanel.querySelectorAll<HTMLElement>('.masonry-year'))) {
-        if (!isNearRect(cx, cy, yearEl.getBoundingClientRect())) continue;
-        const grid = yearEl.querySelector<HTMLElement>('.masonry-year-grid');
-        if (!grid) continue;
-        for (const child of Array.from(grid.children) as HTMLElement[]) {
-          if (!isNearRect(cx, cy, child.getBoundingClientRect())) continue;
-          if (child.classList.contains('photo-card')) {
-            measureTile(child, cx, cy, vw, vh, hits);
-          } else {
-            for (const card of Array.from(child.children)) {
-              measureTile(card as HTMLElement, cx, cy, vw, vh, hits);
-            }
-          }
+  if (masonry) {
+    const mCache =
+      masonryCacheDirty || !masonryCache || !masonryCache.panel.classList.contains('is-active')
+        ? rebuildMasonryCache()
+        : masonryCache;
+    if (mCache) {
+      const mLeft = mCache.docLeft - scrollX;
+      const mTop = mCache.docTop - scrollY;
+      if (isNearBox(cx, cy, mLeft, mTop, mLeft + mCache.width, mTop + mCache.height)) {
+        const cards = mCache.cards;
+        for (let i = 0; i < cards.length; i++) {
+          const c = cards[i];
+          const top = c.docTop - scrollY;
+          if (cy + RADIUS < top || cy - RADIUS > top + c.height) continue;
+          const left = c.docLeft - scrollX;
+          if (cx + RADIUS < left || cx - RADIUS > left + c.width) continue;
+          testBox(c.el, left, top, c.width, c.height, cx, cy, vw, vh, hits);
         }
       }
     }
@@ -180,7 +342,23 @@ function onPointerLeave(e: PointerEvent) {
   clearAll();
 }
 
-function onViewportChange() {
+function onScroll() {
+  if (hasPointer) scheduleFrame();
+}
+
+function onResize() {
+  invalidateHeroCache();
+  invalidateMasonryCache();
+  if (hasPointer) scheduleFrame();
+}
+
+function onHeroLayout() {
+  invalidateHeroCache();
+  if (hasPointer) scheduleFrame();
+}
+
+function onCategoryChange() {
+  invalidateMasonryCache();
   if (hasPointer) scheduleFrame();
 }
 
@@ -204,35 +382,49 @@ function onResume() {
 function enable() {
   if (enabled) return;
   enabled = true;
+  invalidateHeroCache();
+  invalidateMasonryCache();
   document.documentElement.classList.add(ROOT_CLASS);
   document.addEventListener('pointermove', onPointerMove, { passive: true });
   document.addEventListener('pointerout', onPointerOut, { passive: true });
   document.documentElement.addEventListener('pointerleave', onPointerLeave, { passive: true });
-  window.addEventListener('scroll', onViewportChange, { passive: true });
-  window.addEventListener('resize', onViewportChange, { passive: true });
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onResize, { passive: true });
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('lightbox-open', onLightboxOpen);
   window.addEventListener('lightbox-close', onResume);
-  window.addEventListener('category-change', onResume);
+  window.addEventListener('category-change', onCategoryChange);
+  window.addEventListener('hero-carousel-layout', onHeroLayout);
   window.addEventListener('app-start-loops', onResume);
+  if (domRefs.masonry && typeof ResizeObserver !== 'undefined') {
+    masonryResizeObserver = new ResizeObserver(invalidateMasonryCache);
+    masonryResizeObserver.observe(domRefs.masonry);
+  }
 }
 
 function disable() {
   if (!enabled) return;
   enabled = false;
   clearAll();
+  heroCache = null;
+  masonryCache = null;
+  if (masonryResizeObserver) {
+    masonryResizeObserver.disconnect();
+    masonryResizeObserver = null;
+  }
   document.documentElement.classList.remove(ROOT_CLASS);
   document.removeEventListener('pointermove', onPointerMove);
   document.removeEventListener('pointerout', onPointerOut);
   document.documentElement.removeEventListener('pointerleave', onPointerLeave);
-  window.removeEventListener('scroll', onViewportChange);
-  window.removeEventListener('resize', onViewportChange);
+  window.removeEventListener('scroll', onScroll);
+  window.removeEventListener('resize', onResize);
   window.removeEventListener('blur', onBlur);
   document.removeEventListener('visibilitychange', onVisibilityChange);
   window.removeEventListener('lightbox-open', onLightboxOpen);
   window.removeEventListener('lightbox-close', onResume);
-  window.removeEventListener('category-change', onResume);
+  window.removeEventListener('category-change', onCategoryChange);
+  window.removeEventListener('hero-carousel-layout', onHeroLayout);
   window.removeEventListener('app-start-loops', onResume);
 }
 
