@@ -159,24 +159,16 @@ export function startLoops() {
 window.addEventListener('app-start-loops', startLoops);
 setStartLoopsCallback(startLoops);
 
-// Pause hero carousel when scrolled out of view to save GPU/CPU for masonry scrolling.
-// Resume immediately when hero enters viewport.
-if (domRefs.hero) {
-  const heroObserver = new IntersectionObserver(function (entries) {
-    const isIntersecting = entries[0].isIntersecting;
-    if (domRefs.lightbox && domRefs.lightbox.classList.contains('open')) {
-      state.heroVisible = false;
-      return;
-    }
-    state.heroVisible = isIntersecting;
-    if (isIntersecting) {
-      startLoops();
-    }
-  }, { rootMargin: '150px 0px 150px 0px' });
-  heroObserver.observe(domRefs.hero);
+// Hero visibility is driven by scrollY < heroH in hero-carousel.ts (not IntersectionObserver
+// on #hero, since downward parallax keeps #hero's rect in-viewport even after #gallery-section
+// completely covers it).
+function isHeroUncovered(): boolean {
+  const heroH = (domRefs.hero && domRefs.hero.offsetHeight) || window.innerHeight;
+  const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  return scrollY < heroH;
 }
 
-state.heroVisible = true;
+state.heroVisible = isHeroUncovered();
 startLoops();
 
 window.addEventListener('lightbox-open', function () {
@@ -184,8 +176,7 @@ window.addEventListener('lightbox-open', function () {
 });
 
 window.addEventListener('lightbox-close', function () {
-  const heroRect = domRefs.hero ? domRefs.hero.getBoundingClientRect() : null;
-  state.heroVisible = !heroRect || heroRect.bottom > -50;
+  state.heroVisible = isHeroUncovered();
   if (state.heroVisible) startLoops();
 });
 

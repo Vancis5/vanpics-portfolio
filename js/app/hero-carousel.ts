@@ -410,10 +410,6 @@ function resetHeroParallax() {
 }
 
 export function updateHeroOverlay(scrollPos?: number) {
-  if (prefersReducedMotion()) {
-    resetHeroParallax();
-    return;
-  }
   const currentScroll = typeof scrollPos === 'number'
     ? scrollPos
     : (window.scrollY || document.documentElement.scrollTop || 0);
@@ -421,6 +417,20 @@ export function updateHeroOverlay(scrollPos?: number) {
   if (!heroH) return;
 
   const isOffscreen = currentScroll >= heroH;
+  const isLightboxOpen = Boolean(domRefs.lightbox && domRefs.lightbox.classList.contains('open'));
+  const shouldHeroRun = !isOffscreen && !isLightboxOpen;
+  if (state.heroVisible !== shouldHeroRun) {
+    state.heroVisible = shouldHeroRun;
+    if (shouldHeroRun && state.pageVisible) {
+      startLoopsIfReady();
+    }
+  }
+
+  if (prefersReducedMotion()) {
+    resetHeroParallax();
+    return;
+  }
+
   if (isOffscreen && heroParallaxClamped) return;
   if (currentScroll === lastHeroScroll) return;
 
