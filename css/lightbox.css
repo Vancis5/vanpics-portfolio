@@ -160,6 +160,12 @@
   pointer-events: none;
 }
 
+/* Don't hold GPU layers for hidden lightbox/filmstrip elements while closed */
+#lightbox:not(.open),
+#lightbox:not(.open) * {
+  will-change: auto !important;
+}
+
 /* LIGHTBOX */
 #lightbox {
   position: fixed;

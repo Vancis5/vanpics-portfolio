@@ -23,10 +23,15 @@ function setupEdgeHaptics() {
   let bottomArmed = false;
   let gestureStartedNearTop = true;
   let gestureStartedNearBottom = false;
+  let cachedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+  function refreshMaxScroll() {
+    cachedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  }
 
   function checkEdge(scrollPos: number) {
     if (document.body.classList.contains('lightbox-open')) return;
-    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const maxScroll = cachedMaxScroll;
     if (maxScroll < EDGE_THRESHOLD * 2) return;
 
     if (scrollPos <= 0) {
@@ -57,11 +62,16 @@ function setupEdgeHaptics() {
   }
 
   window.addEventListener('touchstart', () => {
+    refreshMaxScroll();
     const scrollPos = window.scrollY || document.documentElement.scrollTop || 0;
-    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     gestureStartedNearTop = scrollPos < EDGE_THRESHOLD;
-    gestureStartedNearBottom = scrollPos > maxScroll - EDGE_THRESHOLD;
+    gestureStartedNearBottom = scrollPos > cachedMaxScroll - EDGE_THRESHOLD;
   }, { passive: true });
+
+  window.addEventListener('resize', refreshMaxScroll, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(refreshMaxScroll).observe(document.body);
+  }
 
   window.addEventListener('scroll', () => {
     const scrollPos = window.scrollY || document.documentElement.scrollTop || 0;
@@ -161,12 +171,29 @@ export function initSmoothScroll(options: any = {}) {
   }, { passive: true });
 
   let rafId: number | null = null;
+  let lastActivityTime = 0;
+  const IDLE_GRACE_MS = 220;
+
+  function isLenisActive(instance: any): boolean {
+    if (!instance) return false;
+    return Boolean(instance.isScrolling || Math.abs(instance.velocity || 0) > 0.001);
+  }
+
+  function startLenisRaf() {
+    lastActivityTime = performance.now();
+    if (rafId !== null || document.hidden) return;
+    const mainLenis = (window as any).lenis;
+    if (mainLenis) mainLenis.time = lastActivityTime;
+    if (window.fsLenis) window.fsLenis.time = lastActivityTime;
+    rafId = requestAnimationFrame(lenisRaf);
+  }
+
   function lenisRaf(time: number) {
     if (document.hidden) {
       rafId = null;
       return;
     }
-    
+
     const mainLenis = (window as any).lenis;
     if (mainLenis) {
       if (window._scrollbarDragging || !mainLenis.time || (time - mainLenis.time) > 100) {
@@ -176,23 +203,51 @@ export function initSmoothScroll(options: any = {}) {
     }
     // Only tick fsLenis when filmstrip is visible and not on mobile (mobile uses native/compositor scroll, wheel smoothing does nothing)
     const fsWrap = document.getElementById('filmstrip-wrap');
-    if (window.fsLenis && !state.isMobile && fsWrap && fsWrap.classList.contains('visible')) {
+    const fsVisible = Boolean(window.fsLenis && !state.isMobile && fsWrap && fsWrap.classList.contains('visible'));
+    if (fsVisible && window.fsLenis) {
       if (!window.fsLenis.time || (time - window.fsLenis.time) > 100) {
         window.fsLenis.time = time;
       }
       window.fsLenis.raf(time);
     }
-    rafId = requestAnimationFrame(lenisRaf);
+
+    const active = isLenisActive(mainLenis) || (fsVisible && isLenisActive(window.fsLenis));
+    if (active) {
+      lastActivityTime = time;
+    }
+    if (active || (time - lastActivityTime) < IDLE_GRACE_MS) {
+      rafId = requestAnimationFrame(lenisRaf);
+    } else {
+      rafId = null;
+    }
   }
-  
-  rafId = requestAnimationFrame(lenisRaf);
+
+  // Wrap scrollTo so programmatic smooth scrolls wake the rAF loop
+  const origMainScrollTo = lenis.scrollTo.bind(lenis);
+  (lenis as any).scrollTo = function (...args: any[]) {
+    startLenisRaf();
+    return (origMainScrollTo as any)(...args);
+  };
+  if (window.fsLenis && typeof (window.fsLenis as any).scrollTo === 'function') {
+    const origFsScrollTo = (window.fsLenis as any).scrollTo.bind(window.fsLenis);
+    (window.fsLenis as any).scrollTo = function (...args: any[]) {
+      startLenisRaf();
+      return origFsScrollTo(...args);
+    };
+  }
+
+  window.addEventListener('wheel', startLenisRaf, { passive: true, capture: true });
+  window.addEventListener('touchstart', startLenisRaf, { passive: true });
+  window.addEventListener('scroll', startLenisRaf, { passive: true });
+  window.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'PageDown' || e.key === 'PageUp' || e.key === 'Home' || e.key === 'End') {
+      startLenisRaf();
+    }
+  }, { passive: true });
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && rafId === null) {
-      const mainLenis = (window as any).lenis;
-      if (mainLenis) mainLenis.time = performance.now();
-      if (window.fsLenis) window.fsLenis.time = performance.now();
-      rafId = requestAnimationFrame(lenisRaf);
+    if (!document.hidden && (isLenisActive((window as any).lenis) || isLenisActive(window.fsLenis))) {
+      startLenisRaf();
     }
   });
 

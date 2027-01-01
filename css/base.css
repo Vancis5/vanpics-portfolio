@@ -128,7 +128,7 @@ html::-webkit-scrollbar {
   border-radius: 10px;
   cursor: grab;
   transition: background 0.3s ease, width 0.3s cubic-bezier(0.16, 1, 0.3, 1), right 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform, background, width;
+  will-change: transform;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -187,7 +187,6 @@ body.lightbox-open #custom-scrollbar {
   background: radial-gradient(circle, transparent 40%, rgba(0, 0, 0, 0.45) 150%);
   opacity: 0;
   transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: opacity;
 }
 
 body.is-dragging-scrollbar #drag-vignette {

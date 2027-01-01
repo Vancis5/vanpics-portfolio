@@ -1,4 +1,5 @@
 import { domRefs } from './dom.js';
+import { isInHeroNoClickZone } from './hero-carousel.js';
 
 // CURSOR - mouse only
 let isMouseDevice = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -70,6 +71,7 @@ if (isMouseDevice) {
     if ((overStrip || overCoord) && wrapVis) {
       onFilmstripWheel(e);
     }
+    if (cursorVisible) startRingAnimation();
   }, { passive: true, capture: true });
 
   function hideCursor() {
@@ -134,6 +136,20 @@ if (isMouseDevice) {
         fsCurrentWidth = 28;
         fsCurrentOffset = 0;
       }
+
+      if (
+        Math.abs(mx - rx) < 0.1 &&
+        Math.abs(my - ry) < 0.1 &&
+        !isDeformed &&
+        Math.abs(fsStretchVelocity) < 0.005 &&
+        fsStretchTarget === 0
+      ) {
+        rx = mx;
+        ry = my;
+        ring.style.translate = `${rx}px ${ry}px`;
+        ringRafId = null;
+        return;
+      }
     } catch (error) {
       console.error('Error in cursor ring animation loop:', error);
       ringRafId = null;
@@ -184,6 +200,7 @@ if (isMouseDevice) {
       hideCursor();
     } else {
       resetCursorTimeout();
+      startRingAnimation();
     }
   }, { passive: true });
 
@@ -243,10 +260,7 @@ if (isMouseDevice) {
   document.addEventListener('mouseover', function (e) {
     const target = e.target as HTMLElement;
     const hero = target ? target.closest('#hero') : null;
-    const inNoClick = Boolean(hero && window.innerWidth >= 640 && (() => {
-      const rect = hero.getBoundingClientRect();
-      return e.clientX < rect.left + rect.width * 0.35;
-    })());
+    const inNoClick = Boolean(hero && isInHeroNoClickZone(e.clientX));
     if (target && !inNoClick && target.closest(interactiveSelector)) {
       ringScale = 1.57;
       ring.style.scale = '1.57';

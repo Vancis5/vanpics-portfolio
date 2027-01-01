@@ -277,12 +277,12 @@ html.fonts-ready .loader-status {
 .photo-card.pending-reveal {
   opacity: 0;
   transform: translate3d(0, 24px, 0);
-  will-change: transform, opacity;
 }
 
 .photo-card.pending-reveal.revealed {
   opacity: 1;
   transform: translate3d(0, 0, 0);
+  will-change: transform, opacity;
 }
 
 /* Horizontal slide for subnav category switching */

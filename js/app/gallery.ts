@@ -273,6 +273,12 @@ function handleGalleryScroll() {
 
 window.addEventListener('scroll', handleGalleryScroll, { passive: true });
 
+let cachedGalleryStickyStartY: number | null = null;
+
+function invalidateGalleryStickyCache() {
+  cachedGalleryStickyStartY = null;
+}
+
 function getGalleryAnchorScrollY() {
   let section = domRefs.gallerySection;
   if (!section) return 0;
@@ -280,7 +286,8 @@ function getGalleryAnchorScrollY() {
 }
 
 function getGalleryStickyStartScrollY() {
-  let header = document.querySelector('#gallery-header') as HTMLElement;
+  if (cachedGalleryStickyStartY !== null) return cachedGalleryStickyStartY;
+  let header = domRefs.galleryHeader || (document.querySelector('#gallery-header') as HTMLElement);
   let section = domRefs.gallerySection;
   if (!header || !section) return getGalleryAnchorScrollY();
 
@@ -288,21 +295,19 @@ function getGalleryStickyStartScrollY() {
   let stickyTop = parseFloat(headerStyles.top) || 0;
   let sectionDocTop = section.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0);
 
-  return Math.max(0, Math.ceil(sectionDocTop - stickyTop));
+  cachedGalleryStickyStartY = Math.max(0, Math.ceil(sectionDocTop - stickyTop));
+  return cachedGalleryStickyStartY;
 }
 
 function isGalleryHeaderStuck() {
-  let header = document.querySelector('#gallery-header') as HTMLElement;
-  if (header) {
-    let stickyTop = parseFloat(window.getComputedStyle(header).top) || 0;
-    let scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
-    if (scrollY > 0 && header.getBoundingClientRect().top <= stickyTop + 0.5) {
-      return true;
-    }
-  }
   let scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+  if (scrollY <= 0) return false;
+  if (document.body.classList.contains('gallery-header-stuck')) return true;
   return scrollY >= getGalleryStickyStartScrollY();
 }
+
+window.addEventListener('resize', invalidateGalleryStickyCache, { passive: true });
+window.addEventListener('orientationchange', invalidateGalleryStickyCache, { passive: true });
 
 function getMaxPageScroll() {
   return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);

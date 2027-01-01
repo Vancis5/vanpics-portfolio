@@ -393,7 +393,6 @@
   opacity: 0;
   transform: translateY(6px);
   filter: blur(10px);
-  will-change: opacity, transform, filter;
 }
 
 body.hero-revealed #hero-identity h1,
@@ -528,7 +527,6 @@ body.hero-revealed #hero-identity p {
   opacity: 0;
   transform: translateY(6px);
   filter: blur(10px);
-  will-change: opacity, transform, filter;
 }
 
 body.hero-revealed #scroll-hint-inner {
@@ -539,6 +537,11 @@ body.hero-revealed #scroll-hint.faded-out,
 #scroll-hint.faded-out {
   animation: fadeOutHint 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   pointer-events: none !important;
+  will-change: auto;
+}
+
+#scroll-hint.faded-out .scroll-line {
+  animation: none;
 }
 
 @keyframes fadeOutHint {

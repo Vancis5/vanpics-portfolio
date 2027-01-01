@@ -368,12 +368,20 @@ export function tick(timestamp: number) {
 }
 
 const HERO_NOCLICK_RATIO = 0.35;
+let cachedHeroNoClickRight = -1;
 
-function isInHeroNoClickZone(clientX: number): boolean {
-  const hero = document.getElementById('hero');
+function invalidateHeroNoClickCache() {
+  cachedHeroNoClickRight = -1;
+}
+
+export function isInHeroNoClickZone(clientX: number): boolean {
+  const hero = domRefs.hero || document.getElementById('hero');
   if (!hero || window.innerWidth < 640) return false;
-  const rect = hero.getBoundingClientRect();
-  return clientX < rect.left + rect.width * HERO_NOCLICK_RATIO;
+  if (cachedHeroNoClickRight < 0) {
+    const rect = hero.getBoundingClientRect();
+    cachedHeroNoClickRight = rect.left + rect.width * HERO_NOCLICK_RATIO;
+  }
+  return clientX < cachedHeroNoClickRight;
 }
 
 const heroSection = document.getElementById('hero');
@@ -494,6 +502,7 @@ updateHeroOverlay();
 let heroResizeTimer: any;
 window.addEventListener('resize', function () {
   heroViewportH = 0; // invalidate now, re-read lazily on the next overlay update
+  invalidateHeroNoClickCache();
   lastHeroScroll = -1;
   heroParallaxClamped = false;
   clearTimeout(heroResizeTimer);

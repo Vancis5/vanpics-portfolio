@@ -57,19 +57,33 @@ if (glowBall && domRefs.hero) {
   let heroOffsetX = 0;
   let heroOffsetY = 0;
 
+  function wakeGlow() {
+    if (!state.glowRafId && typeof animateGlow === 'function' && state.heroVisible && state.pageVisible) {
+      state.glowRafId = requestAnimationFrame(animateGlow);
+    }
+  }
+
   hero.addEventListener('mouseenter', function () {
     mouseInHero = true;
     const rect = hero.getBoundingClientRect();
     heroOffsetX = rect.left + window.scrollX;
     heroOffsetY = rect.top + window.scrollY;
     startLoopsIfReady();
+    wakeGlow();
   });
-  hero.addEventListener('mouseleave', function () { mouseInHero = false; });
+  hero.addEventListener('mouseleave', function () {
+    mouseInHero = false;
+    wakeGlow();
+  });
   hero.addEventListener('mousemove', function (e) {
     // ⚡ Bolt: Use e.pageX/Y and cached offsets to avoid layout thrashing
     glowTargetX = e.pageX - heroOffsetX;
     glowTargetY = e.pageY - heroOffsetY;
+    wakeGlow();
   });
+  window.addEventListener('scroll', function () {
+    if (mouseInHero && state.heroVisible) wakeGlow();
+  }, { passive: true });
   animateGlow = function () {
     try {
       const scrollFade = Math.max(0, 1 - (window.scrollY / 350));
@@ -79,14 +93,24 @@ if (glowBall && domRefs.hero) {
         glowBall.style.opacity = String(targetOp);
       }
 
-      // Stop loop only if target is 0 AND transition is essentially done
+      // Stop loop if faded out
       if (targetOp === 0 && (!glowBall.style.opacity || parseFloat(glowBall.style.opacity) < 0.01)) {
         state.glowRafId = null;
         return;
       }
 
-      glowX += (glowTargetX - glowX) * 0.08;
-      glowY += (glowTargetY - glowY) * 0.08;
+      const dx = glowTargetX - glowX;
+      const dy = glowTargetY - glowY;
+      if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1) {
+        glowX = glowTargetX;
+        glowY = glowTargetY;
+        glowBall.style.transform = `translate(-50%, -50%) translate3d(${glowX}px, ${glowY}px, 0)`;
+        state.glowRafId = null;
+        return;
+      }
+
+      glowX += dx * 0.08;
+      glowY += dy * 0.08;
       glowBall.style.transform = `translate(-50%, -50%) translate3d(${glowX}px, ${glowY}px, 0)`;
     } catch (error) {
       console.error('Error in glow animation loop:', error);
@@ -110,8 +134,19 @@ function animateFooterGlow() {
     footerGlowRafId = null;
     return;
   }
-  footerGlowX += (footerGlowTargetX - footerGlowX) * 0.08;
-  footerGlowY += (footerGlowTargetY - footerGlowY) * 0.08;
+  const dx = footerGlowTargetX - footerGlowX;
+  const dy = footerGlowTargetY - footerGlowY;
+  if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1) {
+    footerGlowX = footerGlowTargetX;
+    footerGlowY = footerGlowTargetY;
+    if (footerGlow) {
+      footerGlow.style.translate = `${footerGlowX}px ${footerGlowY}px`;
+    }
+    footerGlowRafId = null;
+    return;
+  }
+  footerGlowX += dx * 0.08;
+  footerGlowY += dy * 0.08;
   if (footerGlow) {
     footerGlow.style.translate = `${footerGlowX}px ${footerGlowY}px`;
   }
@@ -140,5 +175,8 @@ if (footerGlow && siteFooter) {
     // ⚡ Bolt: Use e.pageX/Y and cached offsets to avoid layout thrashing
     footerGlowTargetX = e.pageX - footerOffsetX;
     footerGlowTargetY = e.pageY - footerOffsetY;
+    if (!footerGlowRafId && mouseInFooter) {
+      footerGlowRafId = requestAnimationFrame(animateFooterGlow);
+    }
   });
 }

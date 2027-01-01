@@ -8,20 +8,34 @@ if (document.readyState === 'loading') {
   setTimeout(initStickyHeaderObserver, 0);
 }
 
+let cachedFirstYear: HTMLElement | null = null;
+let cachedAfterBottom = 0;
+let cachedHeaderBottom = 0;
+let dividerCacheDirty = true;
+
+function invalidateDividerCache() {
+  dividerCacheDirty = true;
+}
+
 function syncHeaderDivider(header: HTMLElement, stuck: boolean) {
   if (!stuck) {
     document.body.classList.remove('gallery-header-divider');
     return;
   }
-  const firstYear = document.querySelector<HTMLElement>('.masonry-panel.is-active .date-header');
-  if (!firstYear) {
+  if (dividerCacheDirty || !cachedFirstYear || !cachedFirstYear.isConnected) {
+    cachedFirstYear = document.querySelector<HTMLElement>('.masonry-panel.is-active .date-header');
+    cachedAfterBottom = cachedFirstYear
+      ? (parseFloat(window.getComputedStyle(cachedFirstYear, '::after').bottom) || 0)
+      : 0;
+    cachedHeaderBottom = header.getBoundingClientRect().bottom;
+    dividerCacheDirty = false;
+  }
+  if (!cachedFirstYear) {
     document.body.classList.add('gallery-header-divider');
     return;
   }
-  const afterBottom = parseFloat(window.getComputedStyle(firstYear, '::after').bottom) || 0;
-  const lineY = firstYear.getBoundingClientRect().bottom - afterBottom;
-  const headerBottom = header.getBoundingClientRect().bottom;
-  document.body.classList.toggle('gallery-header-divider', lineY <= headerBottom + 1);
+  const lineY = cachedFirstYear.getBoundingClientRect().bottom - cachedAfterBottom;
+  document.body.classList.toggle('gallery-header-divider', lineY <= cachedHeaderBottom + 1);
 }
 
 function initStickyHeaderObserver() {
@@ -39,6 +53,7 @@ function initStickyHeaderObserver() {
       const entry = entries[0];
       const stuck = entry.intersectionRatio < 1 && entry.boundingClientRect.top <= stickyTop;
       document.body.classList.toggle('gallery-header-stuck', stuck);
+      if (stuck) invalidateDividerCache();
       syncHeaderDivider(header, stuck);
     }, {
       threshold: [1],
@@ -58,6 +73,7 @@ function initStickyHeaderObserver() {
   };
 
   const handleResize = () => {
+    invalidateDividerCache();
     updateHeaderHeight();
     setupObserver();
     syncHeaderDivider(header, document.body.classList.contains('gallery-header-stuck'));
@@ -67,11 +83,13 @@ function initStickyHeaderObserver() {
   window.addEventListener('scroll', handleScroll, { passive: true });
   window.addEventListener('resize', handleResize, { passive: true });
   window.addEventListener('orientationchange', handleResize, { passive: true });
+  window.addEventListener('category-change', invalidateDividerCache, { passive: true });
 }
 
 export function updateStickyHeaderSurface() {
   const header = domRefs.galleryHeader;
   if (!header) return;
+  invalidateDividerCache();
   document.documentElement.style.setProperty('--gallery-header-height', `${header.offsetHeight}px`);
   const stickyTop = parseFloat(window.getComputedStyle(header).top) || 0;
   const rect = header.getBoundingClientRect();
