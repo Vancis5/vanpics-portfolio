@@ -195,6 +195,10 @@ body.is-dragging-scrollbar #drag-vignette {
 
 /* Mobile: handle the 3s fade, keep scrollbar thumb thin, & make scrollbar non-clickable */
 @media (hover: none) {
+  #drag-vignette {
+    display: none;
+  }
+
   #custom-scrollbar {
     opacity: 0;
     pointer-events: none !important;

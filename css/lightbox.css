@@ -213,9 +213,21 @@
   pointer-events: none !important;
 }
 
+/* Remove closed lightbox from layout/compositing so Safari 26+ edge scanner
+   cannot sample its solid #0d0c0c background while opacity: 0. */
+#lightbox:not(.open):not(.is-closing):not(.is-dismissing) {
+  display: none;
+}
+
 #lightbox.open {
   opacity: 1;
   visibility: visible;
+}
+
+@starting-style {
+  #lightbox.open {
+    opacity: 0;
+  }
 }
 
 #lightbox-bg {
