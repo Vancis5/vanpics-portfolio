@@ -63,6 +63,10 @@
 /* iOS Safari mobile only: floating frosted pill navbar so Safari never tints
    its bars from a full-width edge-touching sticky header. Fixed so it sits
    in place and fades out cleanly instead of getting dragged down on scroll up. */
+html.ios-safari-mobile #gallery-section {
+  padding-top: 2.5rem;
+}
+
 html.ios-safari-mobile #gallery-header {
   position: fixed;
   top: calc(8px + var(--safe-top, 0px));
