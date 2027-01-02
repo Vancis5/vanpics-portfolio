@@ -251,7 +251,10 @@ html.ios-device #lightbox {
 
 html.ios-device #lightbox-bg {
   position: absolute;
-  inset: calc(-1 * var(--liquid-edge-bleed));
+  top: calc(-1 * var(--liquid-edge-bleed));
+  left: calc(-1 * var(--liquid-edge-bleed));
+  right: calc(-1 * var(--liquid-edge-bleed));
+  bottom: calc(-1 * var(--liquid-edge-bleed) - 160px);
 }
 
 html.ios-device #lightbox-blur-canvas {

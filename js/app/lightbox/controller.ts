@@ -33,6 +33,14 @@ let navGen = 0;
 let previouslyFocusedElement: HTMLElement | null = null;
 let iosSavedScrollY: number | null = null;
 
+function preventIOSBackgroundScroll(e: TouchEvent) {
+  const target = e.target as HTMLElement | null;
+  if (target && (target.closest('#filmstrip') || target.closest('#lightbox-desc.desc-overflow'))) {
+    return;
+  }
+  if (e.cancelable) e.preventDefault();
+}
+
 function keepIOSLightboxPinned() {
   if (iosSavedScrollY === null || !document.documentElement.classList.contains('ios-device')) return;
   const lb = domRefs.lightbox;
@@ -362,8 +370,8 @@ export function openLightbox(i: number, direction?: number, isMotion?: boolean) 
     if (isIOSDevice) {
       iosSavedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
       lb.style.setProperty('--lb-scroll-y', `${iosSavedScrollY}px`);
-      document.documentElement.style.overflow = 'hidden';
-      document.body.style.overflow = 'hidden';
+      // Do not set html/body overflow: hidden on iOS — it clips #lightbox-bg's bottom bleed at the bar edge.
+      document.addEventListener('touchmove', preventIOSBackgroundScroll, { passive: false });
       const lenis = (window as any).lenis;
       if (lenis && typeof lenis.stop === 'function') lenis.stop();
     }
@@ -730,8 +738,7 @@ export function closeLightbox(eventOrIsKeyboard: any = false) {
       lb.style.pointerEvents = '';
       if (document.documentElement.classList.contains('ios-device')) {
         lb.style.removeProperty('--lb-scroll-y');
-        document.documentElement.style.overflow = '';
-        document.body.style.overflow = '';
+        document.removeEventListener('touchmove', preventIOSBackgroundScroll);
         const lenis = (window as any).lenis;
         if (lenis && typeof lenis.start === 'function') lenis.start();
         if (iosSavedScrollY !== null) {

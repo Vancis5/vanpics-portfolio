@@ -65,9 +65,10 @@ html.ios-device #gallery-header {
   top: 6px;
 }
 
-/* Paint upward above the 6px gap only while stuck (no extra element/pseudo). */
+/* Paint upward above the 6px gap only while stuck (no extra element/pseudo).
+   Offset must stay <= header height so the shadow stays attached across the 0..6px gap. */
 html.ios-device body.gallery-header-stuck #gallery-header {
-  box-shadow: 0 -120px 0 #0d0c0c;
+  box-shadow: 0 -32px 0 #0d0c0c;
 }
 
 #gallery-header::before {

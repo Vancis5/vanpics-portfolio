@@ -1,16 +1,15 @@
 // Temporary diagnostic harness activated only by ?debug-bars (or ?debug-bars=<mode>).
-// Toggles one Safari bar-tinting / scroll-triggered suspect at a time from a mid-screen control.
+// Each mode changes only one thing to isolate Safari 27 bottom-bar tinting.
 
 type DebugMode =
   | 'baseline'
-  | 'no-scrollbar'
-  | 'red-bg'
-  | 'no-grain'
-  | 'no-sticky'
-  | 'no-scroll-anim'
-  | 'no-header-blur'
-  | 'no-hero-overlay'
-  | 'revert-ce20528'
+  | 'hdr-no-sticky'
+  | 'hdr-no-before-bg'
+  | 'hdr-no-before-blur'
+  | 'hdr-no-after'
+  | 'hdr-no-shadow'
+  | 'hdr-top-0'
+  | 'hdr-no-stuck'
   | 'freeze';
 
 const NO_SCROLL_ANIM_CSS = [
@@ -18,55 +17,43 @@ const NO_SCROLL_ANIM_CSS = [
   'animation:none!important;animation-timeline:auto!important;}',
 ].join('');
 
-const MODES: Array<{ id: DebugMode; label: string; css: string; freeze?: boolean }> = [
+const MODES: Array<{ id: DebugMode; label: string; css: string; freeze?: boolean; stripStuck?: boolean }> = [
   { id: 'baseline', label: 'Baseline (current)', css: '' },
   {
-    id: 'no-scrollbar',
-    label: 'Hide #custom-scrollbar',
-    css: '#custom-scrollbar{display:none!important;visibility:hidden!important}',
+    id: 'hdr-no-sticky',
+    label: '1. position: relative',
+    css: '#gallery-header{position:relative!important}',
   },
   {
-    id: 'no-sticky',
-    label: 'No sticky #gallery-header',
-    css: '#gallery-header{position:relative!important;top:0!important;box-shadow:none!important}',
+    id: 'hdr-no-before-bg',
+    label: '2. ::before bg: none',
+    css: '#gallery-header::before{background:transparent!important}',
   },
   {
-    id: 'no-header-blur',
-    label: 'No header backdrop-blur',
+    id: 'hdr-no-before-blur',
+    label: '3. ::before blur: none',
     css: '#gallery-header::before{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
   },
   {
-    id: 'no-scroll-anim',
-    label: 'No scroll-timeline CSS',
-    css: NO_SCROLL_ANIM_CSS,
+    id: 'hdr-no-after',
+    label: '4. ::after line: none',
+    css: '#gallery-header::after{display:none!important}',
   },
   {
-    id: 'no-hero-overlay',
-    label: 'Hide #hero-overlay',
-    css: '#hero-overlay{display:none!important}',
+    id: 'hdr-no-shadow',
+    label: '5. box-shadow: none',
+    css: '#gallery-header{box-shadow:none!important}',
   },
   {
-    id: 'red-bg',
-    label: 'html/body bg = #ff0000',
-    css: 'html,body{background:#ff0000!important;background-color:#ff0000!important}',
+    id: 'hdr-top-0',
+    label: '6. top: 0 (undo 6px)',
+    css: '#gallery-header{top:0!important}',
   },
   {
-    id: 'no-grain',
-    label: 'Hide body::after grain',
-    css: 'body::after{display:none!important}',
-  },
-  {
-    id: 'revert-ce20528',
-    label: 'Revert ce20528',
-    css: [
-      'body:not(.is-dragging-scrollbar) #drag-vignette{display:block!important}',
-      '#drag-vignette{display:block!important}',
-      '#custom-scrollbar{top:0!important;bottom:0!important;display:block!important}',
-      '#custom-scrollbar:not(.moving){display:block!important;opacity:0!important}',
-      '#gallery-header{background:#0d0c0c!important}',
-      '.enable-header-blur #gallery-header{background:rgba(13,12,12,0.85)!important;-webkit-backdrop-filter:blur(20px)!important;backdrop-filter:blur(20px)!important}',
-      '#gallery-header::before{display:none!important}',
-    ].join(''),
+    id: 'hdr-no-stuck',
+    label: '7. strip .gallery-header-stuck',
+    css: 'body.gallery-header-stuck #gallery-header{box-shadow:none!important}',
+    stripStuck: true,
   },
   {
     id: 'freeze',
@@ -85,6 +72,7 @@ const MODES: Array<{ id: DebugMode; label: string; css: string; freeze?: boolean
 
 export function initDebugBars() {
   let isFrozen = false;
+  let stripStuck = false;
 
   const blockScroll = (e: Event) => {
     if (!isFrozen) return;
@@ -97,6 +85,13 @@ export function initDebugBars() {
     window.visualViewport.addEventListener('scroll', blockScroll, { capture: true, passive: true });
   }
 
+  const stuckObserver = new MutationObserver(() => {
+    if (stripStuck && document.body.classList.contains('gallery-header-stuck')) {
+      document.body.classList.remove('gallery-header-stuck');
+    }
+  });
+  stuckObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
   const styleEl = document.createElement('style');
   styleEl.id = 'debug-bars-style';
   document.head.appendChild(styleEl);
@@ -104,15 +99,14 @@ export function initDebugBars() {
   const panel = document.createElement('div');
   panel.id = 'debug-bars-panel';
   panel.setAttribute('aria-label', 'Safari bar debug toggles');
-  // Vertically centered, narrow width so it stays far from top/bottom Safari bar scanners.
   panel.style.cssText = [
     'position:fixed',
     'top:50%',
     'left:10px',
     'transform:translateY(-50%)',
     'z-index:2147483647',
-    'width:184px',
-    'max-height:52vh',
+    'width:192px',
+    'max-height:54vh',
     'overflow-y:auto',
     '-webkit-overflow-scrolling:touch',
     'padding:8px',
@@ -137,6 +131,8 @@ export function initDebugBars() {
   function setMode(id: DebugMode) {
     const mode = MODES.find((m) => m.id === id) || MODES[0];
     isFrozen = Boolean(mode.freeze);
+    stripStuck = Boolean(mode.stripStuck);
+    if (stripStuck) document.body.classList.remove('gallery-header-stuck');
     styleEl.textContent = mode.css;
     status.textContent = `ACTIVE: ${mode.id}`;
     buttons.forEach((btn, key) => {
