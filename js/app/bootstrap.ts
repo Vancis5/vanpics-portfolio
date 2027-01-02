@@ -100,7 +100,7 @@ function bindStaticUiHandlers() {
 }
 
 function initScrollHintDismiss() {
-  if (!domRefs.scrollHint) return;
+  if (!domRefs.scrollHint || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
 
   function onScroll() {
     if (!domRefs.scrollHint) return;
