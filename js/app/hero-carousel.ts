@@ -485,7 +485,7 @@ export function updateHeroOverlay(scrollPos?: number) {
 
   const scrollHint = document.getElementById('scroll-hint');
   if (scrollHint) {
-    scrollHint.style.filter = blurValue;
+    scrollHint.style.filter = window.matchMedia('(hover: hover) and (pointer: fine)').matches ? blurValue : '';
   }
 }
 
