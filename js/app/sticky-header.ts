@@ -49,17 +49,22 @@ function initStickyHeaderObserver() {
   const setupObserver = () => {
     if (observer) observer.disconnect();
     const stickyTop = parseFloat(window.getComputedStyle(header).top) || 0;
+    const isFixedPill = document.documentElement.classList.contains('ios-safari-mobile');
+    const target = isFixedPill ? domRefs.gallerySection : header;
+    if (!target) return;
     observer = new IntersectionObserver((entries) => {
       const entry = entries[0];
-      const stuck = entry.intersectionRatio < 1 && entry.boundingClientRect.top <= stickyTop;
+      const stuck = isFixedPill
+        ? entry.boundingClientRect.top <= stickyTop
+        : (entry.intersectionRatio < 1 && entry.boundingClientRect.top <= stickyTop);
       document.body.classList.toggle('gallery-header-stuck', stuck);
       if (stuck) invalidateDividerCache();
       syncHeaderDivider(header, stuck);
     }, {
-      threshold: [1],
+      threshold: isFixedPill ? [0] : [1],
       rootMargin: `-${stickyTop + 1}px 0px 0px 0px`
     });
-    observer.observe(header);
+    observer.observe(target);
   };
 
   let rafId = 0;
@@ -67,6 +72,13 @@ function initStickyHeaderObserver() {
     if (rafId) return;
     rafId = requestAnimationFrame(() => {
       rafId = 0;
+      if (document.documentElement.classList.contains('ios-safari-mobile') && domRefs.gallerySection) {
+        const stickyTop = parseFloat(window.getComputedStyle(header).top) || 0;
+        const stuck = domRefs.gallerySection.getBoundingClientRect().top <= stickyTop;
+        document.body.classList.toggle('gallery-header-stuck', stuck);
+        syncHeaderDivider(header, stuck);
+        return;
+      }
       const stuck = document.body.classList.contains('gallery-header-stuck');
       syncHeaderDivider(header, stuck);
     });
@@ -92,7 +104,9 @@ export function updateStickyHeaderSurface() {
   invalidateDividerCache();
   document.documentElement.style.setProperty('--gallery-header-height', `${header.offsetHeight}px`);
   const stickyTop = parseFloat(window.getComputedStyle(header).top) || 0;
-  const rect = header.getBoundingClientRect();
+  const isFixedPill = document.documentElement.classList.contains('ios-safari-mobile');
+  const measureEl = (isFixedPill && domRefs.gallerySection) ? domRefs.gallerySection : header;
+  const rect = measureEl.getBoundingClientRect();
   const stuck = rect.top <= stickyTop && (window.pageYOffset || document.documentElement.scrollTop || 0) > 0;
   document.body.classList.toggle('gallery-header-stuck', stuck);
   syncHeaderDivider(header, stuck);
