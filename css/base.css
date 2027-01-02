@@ -189,6 +189,10 @@ body.lightbox-open #custom-scrollbar {
   transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+body:not(.is-dragging-scrollbar) #drag-vignette {
+  display: none;
+}
+
 body.is-dragging-scrollbar #drag-vignette {
   opacity: 1;
 }
@@ -200,8 +204,14 @@ body.is-dragging-scrollbar #drag-vignette {
   }
 
   #custom-scrollbar {
+    top: calc(8px + var(--safe-top, 0px));
+    bottom: calc(8px + var(--safe-bottom, 0px));
     opacity: 0;
     pointer-events: none !important;
+  }
+
+  #custom-scrollbar:not(.moving) {
+    display: none !important;
   }
 
   #custom-scrollbar.moving {
