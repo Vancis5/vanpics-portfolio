@@ -88,7 +88,7 @@
   );
 }
 
-/* iOS handles live backdrop-filter cleanly — enable progressive bottom blur on iPhone */
+/* Disable live backdrop-filter + mask layers on iOS; use plain darkening gradient instead */
 @media (max-width: 639px) {
   .hero-scrim {
     background: linear-gradient(
@@ -101,25 +101,24 @@
   }
 
   html.ios-device .hero-blur-1,
-  html.ios-device .hero-blur-2 {
-    display: block;
-    top: auto;
+  html.ios-device .hero-blur-2,
+  html.ios-device .hero-blur-3 {
+    display: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
-  html.ios-device .hero-blur-1 {
-    height: 26%;
-    -webkit-backdrop-filter: blur(6px) saturate(0.65);
-    backdrop-filter: blur(6px) saturate(0.65);
-    -webkit-mask-image: linear-gradient(to top, #000 0%, #000 25%, transparent 100%);
-    mask-image: linear-gradient(to top, #000 0%, #000 25%, transparent 100%);
-  }
-
-  html.ios-device .hero-blur-2 {
-    height: 18%;
-    -webkit-backdrop-filter: blur(16px) saturate(0.3);
-    backdrop-filter: blur(16px) saturate(0.3);
-    -webkit-mask-image: linear-gradient(to top, #000 0%, #000 30%, transparent 100%);
-    mask-image: linear-gradient(to top, #000 0%, #000 30%, transparent 100%);
+  html.ios-device .hero-scrim {
+    background: linear-gradient(
+      to top,
+      rgba(9, 14, 17, 0.94) 0%,
+      rgba(9, 14, 17, 0.72) 10%,
+      rgba(9, 14, 17, 0.36) 20%,
+      rgba(9, 14, 17, 0.08) 28%,
+      rgba(9, 14, 17, 0) 36%
+    );
   }
 }
 
@@ -150,15 +149,15 @@
     display: none;
   }
 
-  /* Restore 40px 3rd layer on iPad / iOS tablet+ */
+  /* Disable live backdrop-filter + mask layers on iPad / iOS tablet+ */
+  html.ios-device .hero-blur-1,
+  html.ios-device .hero-blur-2,
   html.ios-device .hero-blur-3 {
-    display: block;
-    right: auto;
-    width: 24%;
-    -webkit-backdrop-filter: blur(40px) saturate(0.2);
-    backdrop-filter: blur(40px) saturate(0.2);
-    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 30%, transparent 100%);
-    mask-image: linear-gradient(to right, #000 0%, #000 30%, transparent 100%);
+    display: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .hero-scrim {
@@ -170,6 +169,18 @@
       rgba(9, 14, 17, 0.33) 30.4%,
       rgba(9, 14, 17, 0.09) 38.4%,
       rgba(9, 14, 17, 0) 44.8%
+    );
+  }
+
+  html.ios-device .hero-scrim {
+    background: linear-gradient(
+      to right,
+      rgba(9, 14, 17, 0.98) 0%,
+      rgba(9, 14, 17, 0.94) 16%,
+      rgba(9, 14, 17, 0.78) 26%,
+      rgba(9, 14, 17, 0.42) 36%,
+      rgba(9, 14, 17, 0.12) 44%,
+      rgba(9, 14, 17, 0) 52%
     );
   }
 
