@@ -31,6 +31,21 @@ import type { Photo, Video } from '../../types.js';
 
 let navGen = 0;
 let previouslyFocusedElement: HTMLElement | null = null;
+let iosSavedScrollY: number | null = null;
+
+function keepIOSLightboxPinned() {
+  if (iosSavedScrollY === null || !document.documentElement.classList.contains('ios-device')) return;
+  const lb = domRefs.lightbox;
+  if (!lb || (!lb.classList.contains('open') && !lb.classList.contains('is-closing') && !lb.classList.contains('is-dismissing'))) return;
+  lb.style.setProperty('--lb-scroll-y', `${iosSavedScrollY}px`);
+  window.scrollTo({ top: iosSavedScrollY, behavior: 'instant' as ScrollBehavior });
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('orientationchange', () => {
+    setTimeout(keepIOSLightboxPinned, 80);
+  }, { passive: true });
+}
 
 type MobileScrollHandler = (i: number, smooth: boolean, dir: number) => void;
 let mobileScrollHandler: MobileScrollHandler | null = null;
@@ -342,6 +357,15 @@ export function openLightbox(i: number, direction?: number, isMotion?: boolean) 
     let masonryRect = (!state.isMobile && masonry) ? masonry.getBoundingClientRect() : null;
     if (header) {
       document.documentElement.style.setProperty('--gallery-header-height', `${header.offsetHeight}px`);
+    }
+    const isIOSDevice = document.documentElement.classList.contains('ios-device');
+    if (isIOSDevice) {
+      iosSavedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      lb.style.setProperty('--lb-scroll-y', `${iosSavedScrollY}px`);
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+      const lenis = (window as any).lenis;
+      if (lenis && typeof lenis.stop === 'function') lenis.stop();
     }
     state.isLightboxClosing = false;
     state.isLightboxDismissing = false;
@@ -704,6 +728,18 @@ export function closeLightbox(eventOrIsKeyboard: any = false) {
     if (lb) {
       lb.classList.remove('is-closing', 'is-dismissing', 'dismiss-committed', 'mode-motion');
       lb.style.pointerEvents = '';
+      if (document.documentElement.classList.contains('ios-device')) {
+        lb.style.removeProperty('--lb-scroll-y');
+        document.documentElement.style.overflow = '';
+        document.body.style.overflow = '';
+        const lenis = (window as any).lenis;
+        if (lenis && typeof lenis.start === 'function') lenis.start();
+        if (iosSavedScrollY !== null) {
+          const restoreY = iosSavedScrollY;
+          iosSavedScrollY = null;
+          window.scrollTo({ top: restoreY, behavior: 'instant' as ScrollBehavior });
+        }
+      }
     }
     document.body.classList.remove('lightbox-closing', 'lightbox-dismissing');
     let catSlug = getCategorySlug(state.currentCategory);

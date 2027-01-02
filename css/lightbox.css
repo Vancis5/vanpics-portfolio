@@ -230,6 +230,47 @@
   }
 }
 
+/* iOS only: position: absolute at current scrollY so Safari doesn't clip fixed
+   overlays at its bars; backdrop bleeds beyond top/bottom edges while UI stays
+   inside the visible safe area. Desktop and Android stay position: fixed. */
+html.ios-device body.lightbox-open {
+  position: relative;
+}
+
+html.ios-device #lightbox {
+  position: absolute;
+  top: var(--lb-scroll-y, 0px);
+  left: 0;
+  right: 0;
+  bottom: auto;
+  width: 100%;
+  height: var(--app-height);
+  overflow: visible;
+  background: transparent;
+}
+
+html.ios-device #lightbox-bg {
+  position: absolute;
+  inset: calc(-1 * var(--liquid-edge-bleed));
+}
+
+html.ios-device #lightbox-blur-canvas {
+  position: absolute;
+}
+
+html.ios-device #lightbox-zoom-darken {
+  position: absolute;
+  inset: calc(-1 * var(--liquid-edge-bleed));
+}
+
+html.ios-device #lightbox-close {
+  position: absolute;
+}
+
+html.ios-device #filmstrip-wrap {
+  position: absolute;
+}
+
 #lightbox-bg {
   position: fixed;
   inset: calc(-1 * var(--liquid-edge-bleed));
