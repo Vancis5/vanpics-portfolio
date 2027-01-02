@@ -60,15 +60,26 @@
   animation: fadeup 0.8s ease 0.2s forwards;
 }
 
-/* Experiment (iOS only): leave 6px gap above sticky header so Safari doesn't tint top bar */
-html.ios-device #gallery-header {
-  top: 6px;
+/* iOS Safari mobile only: floating frosted pill navbar so Safari never tints
+   its bars from a full-width edge-touching sticky header. */
+html.ios-safari-mobile #gallery-header {
+  top: calc(8px + var(--safe-top, 0px));
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  margin: 0 auto 0.75rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 9999px;
+  background: rgba(13, 12, 12, 0.72);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid rgba(var(--text-rgb), 0.12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  justify-content: center;
 }
 
-/* Paint upward above the 6px gap only while stuck (no extra element/pseudo).
-   Offset must stay <= header height so the shadow stays attached across the 0..6px gap. */
-html.ios-device body.gallery-header-stuck #gallery-header {
-  box-shadow: 0 -32px 0 #0d0c0c;
+html.ios-safari-mobile #gallery-header::before,
+html.ios-safari-mobile #gallery-header::after {
+  display: none;
 }
 
 #gallery-header::before {

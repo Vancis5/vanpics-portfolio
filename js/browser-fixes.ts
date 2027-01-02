@@ -26,6 +26,16 @@ if (isIOS) {
   document.documentElement.classList.add('ios-device');
 }
 
+// Tag iOS Safari on mobile (iPhone/iPod Safari only — excludes Chrome/Firefox/Edge on iOS, iPad, Android, desktop)
+const isIOSSafariMobile =
+  /iPhone|iPod/.test(navigator.userAgent) &&
+  /Safari/.test(navigator.userAgent) &&
+  !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|GSA/.test(navigator.userAgent);
+
+if (isIOSSafariMobile) {
+  document.documentElement.classList.add('ios-safari-mobile');
+}
+
 // Block mouse thumb buttons (Back / Forward - buttons 3 & 4) from triggering direct site clicks/drags,
 // while keeping default behavior intact so native browser navigation works uninterrupted.
 ['mousedown', 'mouseup', 'click', 'pointerdown', 'pointerup', 'auxclick'].forEach((eventType) => {
