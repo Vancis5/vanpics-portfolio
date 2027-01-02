@@ -60,6 +60,11 @@
   animation: fadeup 0.8s ease 0.2s forwards;
 }
 
+/* Experiment (iOS only): leave 6px gap above sticky header so Safari doesn't tint top bar */
+html.ios-device #gallery-header {
+  top: 6px;
+}
+
 #gallery-header::before {
   content: '';
   position: absolute;
