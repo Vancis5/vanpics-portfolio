@@ -75,6 +75,17 @@ html.ios-safari-mobile #gallery-header {
   border: 1px solid rgba(var(--text-rgb), 0.12);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   justify-content: center;
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.ios-safari-mobile body.gallery-header-stuck #gallery-header {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
 }
 
 html.ios-safari-mobile #gallery-header p {
