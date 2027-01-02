@@ -30,13 +30,6 @@
   }
 }
 
-@media (max-width: 639px), (max-height: 500px) and (max-width: 900px) {
-  #gallery-section {
-    padding-left: max(6px, env(safe-area-inset-left, 0px));
-    padding-right: max(6px, env(safe-area-inset-right, 0px));
-  }
-}
-
 #gallery-section.motion-active {
   padding-bottom: 50vh;
   /* WAY more whitespace as requested */
