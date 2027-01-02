@@ -42,3 +42,7 @@ async function bootstrapApp() {
 bootstrapApp().catch(function (error) {
   console.error(error);
 });
+
+if (new URLSearchParams(window.location.search).has('debug-bars')) {
+  import('./debug-bars.js').then((m) => m.initDebugBars()).catch(console.error);
+}
