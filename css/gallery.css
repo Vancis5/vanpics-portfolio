@@ -67,7 +67,7 @@ html.ios-safari-mobile #gallery-header {
   width: fit-content;
   max-width: calc(100vw - 32px);
   margin: 0 auto 0.75rem;
-  padding: 0.65rem 1.25rem;
+  padding: 0.85rem 1.65rem;
   border-radius: 9999px;
   background: rgba(13, 12, 12, 0.72);
   -webkit-backdrop-filter: blur(20px) saturate(1.2);
@@ -75,6 +75,10 @@ html.ios-safari-mobile #gallery-header {
   border: 1px solid rgba(var(--text-rgb), 0.12);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   justify-content: center;
+}
+
+html.ios-safari-mobile #gallery-header p {
+  gap: 0.9rem;
 }
 
 html.ios-safari-mobile #gallery-header::before,
