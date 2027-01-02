@@ -853,13 +853,17 @@ function applyDragFrame() {
   const panelX = isEdge
     ? Math.sign(dragDiffX) * Math.min(40, (absX * 0.28) / (1 + absX / 140))
     : (absX <= threshold ? dragDiffX : Math.sign(dragDiffX) * (threshold + (absX - threshold) * 0.35));
-  const pullProgress = isEdge
-    ? Math.min(1, absX / (threshold * 1.3))
-    : Math.min(1, absX / threshold);
-  const contrast = 1 + pullProgress * (isEdge ? 0.14 : 0.10);
-  const brightness = 1 - pullProgress * (isEdge ? 0.26 : 0.22);
-  const saturate = 1 - pullProgress * (isEdge ? 0.55 : 0.45);
   dragPanel.style.transform = `translate3d(${panelX.toFixed(2)}px, 0, 0)`;
+
+  if (isEdge) {
+    dragPanel.style.removeProperty('filter');
+    return;
+  }
+
+  const pullProgress = Math.min(1, absX / threshold);
+  const contrast = 1 + pullProgress * 0.10;
+  const brightness = 1 - pullProgress * 0.22;
+  const saturate = 1 - pullProgress * 0.45;
   dragPanel.style.filter = `contrast(${contrast.toFixed(3)}) brightness(${brightness.toFixed(3)}) saturate(${saturate.toFixed(3)})`;
 }
 
