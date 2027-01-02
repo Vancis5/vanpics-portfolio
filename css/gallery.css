@@ -65,6 +65,11 @@ html.ios-device #gallery-header {
   top: 6px;
 }
 
+/* Paint upward above the 6px gap only while stuck (no extra element/pseudo). */
+html.ios-device body.gallery-header-stuck #gallery-header {
+  box-shadow: 0 -120px 0 #0d0c0c;
+}
+
 #gallery-header::before {
   content: '';
   position: absolute;
