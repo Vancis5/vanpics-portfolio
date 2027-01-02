@@ -462,11 +462,11 @@ export function updateHeroOverlay(scrollPos?: number) {
   const parallaxY = heroH * HERO_PARALLAX_MAX_RATIO * progress * progress;
   heroParallaxY = progress === 0 ? 0 : Number(parallaxY.toFixed(2));
 
+  if (supportsScrollTimeline) return;
+
   if (domRefs.hero) {
     domRefs.hero.style.transform = progress === 0 ? '' : `translate3d(0, ${parallaxY.toFixed(2)}px, 0)`;
   }
-
-  if (supportsScrollTimeline) return;
 
   if (domRefs.heroOverlay) {
     const fadeProgress = Math.min(1, Math.max(0, currentScroll / (heroH * HERO_OVERLAY_FADE_RATIO)));

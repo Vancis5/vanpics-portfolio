@@ -214,6 +214,26 @@
   }
 }
 
+@supports (animation-timeline: scroll()) and (animation-range: entry) {
+  @media (prefers-reduced-motion: no-preference) {
+    #hero {
+      /* Exact quadratic ease-in (y = x^2) matching JS heroH * 0.5 * progress^2 */
+      animation: hero-parallax cubic-bezier(0.3333, 0, 0.6667, 0.3333) both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 100svh;
+    }
+
+    @keyframes hero-parallax {
+      from {
+        transform: translate3d(0, 0, 0);
+      }
+      to {
+        transform: translate3d(0, 50svh, 0);
+      }
+    }
+  }
+}
+
 @supports (animation-timeline: scroll()) {
   #hero-overlay {
     animation: hero-overlay-fade linear both;
