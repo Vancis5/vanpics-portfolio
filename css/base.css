@@ -241,6 +241,20 @@ body::after {
   -webkit-transform: translateZ(0);
 }
 
+/* Touch / iOS: avoid position: fixed clipping behind Safari 26+ bars. */
+@media (hover: none) {
+  body {
+    position: relative;
+  }
+
+  body::after {
+    position: absolute;
+    background-repeat: repeat;
+    transform: none;
+    -webkit-transform: none;
+  }
+}
+
 
 @media (hover: hover) and (pointer: fine) {
 
